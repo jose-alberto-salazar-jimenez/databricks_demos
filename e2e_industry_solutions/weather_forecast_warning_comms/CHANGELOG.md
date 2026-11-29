@@ -32,6 +32,7 @@ How to use:
 * `run_date` defaults to the local day in `refresh_timezone` (now `America/Costa_Rica`), matching
   Open-Meteo's local days; gold uses each cell's newest ingest instead of the highest run_date.
 * Dev target: `refresh_pause_status: PAUSED`, so dev no longer runs daily on its own.
+* `evidence/phase4_lakebase_app.md`; changelog 1.3.0 summarized (size limits).
 
 ### Fixed
 
@@ -64,43 +65,16 @@ How to use:
   the `backfill_*` variables and the ERA5 source entry; last version in commit 7a9aad3.
 * `evidence/phase3_pipeline.md`, merged into `evidence/phase1_2_foundation_ingestion.md`.
 
+Versions before 1.4.0 are summarized; full entries are in git history (e.g. commit 7a9aad3).
+
 ## [1.3.0] - 2026-11-28
 
-### Added
-
-* Medallion pipeline (`resources/medallion.pipeline.yml`, serverless SDP, SQL in `src/pipeline/`):
-  bronze streaming tables `open_meteo_forecast_raw`, `enso_oni_raw`, `gdacs_events_raw` (Auto Loader
-  on the landing volume); silver `dim_location`, `weather_forecast_daily` (daily arrays exploded),
-  `enso_phase_monthly` (ONI parsed, phase at +/-0.5), `extreme_events` (deduplicated); gold
-  `location_weather_summary` (today, past and next-days stats, latest ENSO phase). Expectations on
-  ids, dates, coordinates and plausible ranges.
-* `daily_refresh` job: `medallion` pipeline task after `ingest_sources`.
-* `evidence/phase3_pipeline.md` with the Costa Rica test run, the full-grid run and the lake fix.
-
-### Changed
-
-* Workspace host moved to the new workspace (`dbc-9ce31297-2bf5`); catalogs and schemas recreated.
-* Land grid v2 (`reference/grid_cells_v2`, `source_registry.GRID_DIR`): Natural Earth 10m lakes are
-  removed, 8,060 -> 8,041 cells (14 Lago Titicaca, 5 Lago Gatun). Most forecast models gave Titicaca
-  cells lake-surface highs near -10 C. Other cell ids are unchanged; v1 is kept for audit. New source
-  `natural_earth_lakes`; backfills build the grid if it is missing.
-
-### Fixed
-
-* Silver forecast keeps the latest ingest per cell, run_date and request_mode, so overlapping
-  re-runs of a run_date (test subset, then full grid) no longer duplicate cells.
-
-### Removed
-
-* To stay within the 30-file limit: the three bronze SQL files are merged into
-  `src/pipeline/bronze/raw_sources.sql` (same tables and flows, so no reprocessing), and
-  `evidence/phase1_foundation.md` + `phase2_ingestion.md` into `evidence/phase1_2_foundation_ingestion.md`.
-
-### Known issues
-
-* A GDACS outage (HTTP 400 / timeouts) fails `ingest_sources` and therefore the whole daily run.
-
-Versions before 1.3.0 are summarized; full entries are in git history (e.g. commit 7a9aad3).
+* Medallion pipeline (serverless SDP, `medallion` task in `daily_refresh`): bronze Auto Loader
+  tables; silver `dim_location`, `weather_forecast_daily`, `enso_phase_monthly`, `extreme_events`;
+  gold `location_weather_summary`; expectations on ids, dates, coordinates and ranges.
+* New workspace; land grid v2 without Natural Earth lakes (8,060 -> 8,041 cells); silver keeps the
+  latest ingest per cell and run_date; bronze SQL and evidence files merged (file limit).
+* Known issue, fixed in 1.5.0: a GDACS outage failed the whole daily run.
 
 ## [1.2.1] - 2026-11-20
 
