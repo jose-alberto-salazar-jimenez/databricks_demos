@@ -5,12 +5,14 @@ Each landed JSONL row carries `data_source` (a key of SOURCES), `source_model` a
 reference/data_sources/ so the pipeline can build a `dim_data_source` table and keep the source
 visible in silver and gold (e.g. observed history from ERA5 vs forecast-API past days)."""
 
-GRID_STEP = {"PER": 0.18, "ECU": 0.18, "COL": 0.18, "PAN": 0.09, "CRI": 0.09}  # ~20 km / ~10 km
-ISO2 = {"PER": "PE", "ECU": "EC", "COL": "CO", "PAN": "PA", "CRI": "CR"}
-NAMES = {"PER": "Peru", "ECU": "Ecuador", "COL": "Colombia", "PAN": "Panama", "CRI": "Costa Rica"}
-# v2: land cells minus Natural Earth 10m lakes (models give lake-surface values, e.g. Titicaca ~-10 C).
-# Keep in sync with src/pipeline/silver/dim_location.sql.
-GRID_DIR = "reference/grid_cells_v2"
+# Central America at 0.09 deg (~10 km); NAMES are the GDACS country names.
+NAMES = {"GTM": "Guatemala", "BLZ": "Belize", "SLV": "El Salvador", "HND": "Honduras",
+         "NIC": "Nicaragua", "CRI": "Costa Rica", "PAN": "Panama"}
+ISO2 = {"GTM": "GT", "BLZ": "BZ", "SLV": "SV", "HND": "HN", "NIC": "NI", "CRI": "CR", "PAN": "PA"}
+GRID_STEP = {iso3: 0.09 for iso3 in NAMES}
+# Land cells minus Natural Earth 10m lakes (models give lake-surface values). v3 = Central America
+# (v2: Peru/Ecuador/Colombia/CR/PA). Keep in sync with src/pipeline/silver/dim_location.sql.
+GRID_DIR = "reference/grid_cells_v3"
 
 # Forecast API: keep <= 10 variables so one location stays one call.
 DAILY_VARS = ["weather_code", "temperature_2m_max", "temperature_2m_min", "apparent_temperature_max",

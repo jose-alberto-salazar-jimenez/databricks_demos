@@ -1,5 +1,5 @@
-# Daily refresh: land public sources in the landing volume, then run the medallion pipeline.
-# Later phases add tasks: risk scoring -> LLM advisories -> Lakebase sync.
+# Daily refresh: land public sources -> medallion pipeline (risk flags, LLM advisories) ->
+# snapshot-sync the gold summary and advisories to Lakebase for the app.
 resources:
   jobs:
     daily_refresh:
@@ -13,9 +13,9 @@ resources:
       timeout_seconds: 14400 # full grid takes ~1h45m under the Open-Meteo hourly limit
       parameters:
         - name: run_date
-          default: "" # blank = today (UTC)
+          default: "" # blank = today in refresh_timezone (local day, like the forecast)
         - name: countries
-          default: PER,ECU,COL,PAN,CRI
+          default: GTM,BLZ,SLV,HND,NIC,CRI,PAN
         - name: max_points
           default: "0" # 0 = full grid; set e.g. 50 for a quick test run
         - name: sources
@@ -32,6 +32,7 @@ resources:
               catalog: ${var.catalog}
               schema: ${var.bronze_schema}
               volume: ${resources.volumes.landing.name}
+              timezone: ${var.refresh_timezone}
           max_retries: 1
           min_retry_interval_millis: 300000
         - task_key: medallion
@@ -39,6 +40,16 @@ resources:
             - task_key: ingest_sources
           pipeline_task:
             pipeline_id: ${resources.pipelines.medallion.id}
+        - task_key: sync_summary
+          depends_on:
+            - task_key: medallion
+          pipeline_task: # snapshot synced table: each run copies the current gold table
+            pipeline_id: ${resources.postgres_synced_tables.summary_sync.status.pipeline_id}
+        - task_key: sync_advisories
+          depends_on:
+            - task_key: medallion
+          pipeline_task:
+            pipeline_id: ${resources.postgres_synced_tables.advisories_sync.status.pipeline_id}
       tags:
         project: weather_forecast_warning_comms
         layer: ingestion

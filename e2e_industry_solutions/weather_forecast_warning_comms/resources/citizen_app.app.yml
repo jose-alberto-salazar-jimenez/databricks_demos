@@ -1,0 +1,57 @@
+# Lakebase Autoscaling project (bundle support is Beta) + the citizen app. The gold summary and
+# advisories are snapshot-synced (both are rebuilt in full every day). The app reads the synced
+# tables and writes citizen feedback to its own schema, as its service principal (OAuth).
+resources:
+  postgres_projects:
+    lakebase:
+      project_id: wfwc-${bundle.target}
+      display_name: weather_forecast_warning_comms ${bundle.target}
+      pg_version: 17
+  postgres_branches:
+    production: # created with the project; adopted here
+      parent: ${resources.postgres_projects.lakebase.id}
+      branch_id: production
+      no_expiry: true
+      replace_existing: true
+  postgres_endpoints:
+    primary:
+      parent: ${resources.postgres_branches.production.id}
+      endpoint_id: primary
+      endpoint_type: ENDPOINT_TYPE_READ_WRITE
+      autoscaling_limit_min_cu: 0.5 # scales to zero when idle
+      autoscaling_limit_max_cu: 2
+      replace_existing: true
+  postgres_synced_tables:
+    summary_sync:
+      synced_table_id: ${var.catalog}.${var.gold_schema}.location_weather_summary_synced
+      branch: ${resources.postgres_branches.production.name}
+      postgres_database: databricks_postgres
+      source_table_full_name: ${var.catalog}.${var.gold_schema}.location_weather_summary
+      primary_key_columns: [cell_id]
+      scheduling_policy: SNAPSHOT
+      create_database_objects_if_missing: true
+      new_pipeline_spec:
+        storage_catalog: ${var.catalog}
+        storage_schema: ${var.gold_schema}
+    advisories_sync:
+      synced_table_id: ${var.catalog}.${var.gold_schema}.advisories_synced
+      branch: ${resources.postgres_branches.production.name}
+      postgres_database: databricks_postgres
+      source_table_full_name: ${var.catalog}.${var.gold_schema}.advisories
+      primary_key_columns: [town_id, language, user_type]
+      scheduling_policy: SNAPSHOT
+      create_database_objects_if_missing: true
+      new_pipeline_spec:
+        storage_catalog: ${var.catalog}
+        storage_schema: ${var.gold_schema}
+  apps:
+    citizen_app:
+      name: wfwc-app-${bundle.target} # global name; 30-char limit rules out the user name
+      description: Preventive weather advisories per town, language and user type, with feedback.
+      source_code_path: ../src/app
+      resources:
+        - name: postgres
+          postgres:
+            branch: ${resources.postgres_branches.production.name}
+            database: ${resources.postgres_branches.production.name}/databases/databricks-postgres
+            permission: CAN_CONNECT_AND_CREATE

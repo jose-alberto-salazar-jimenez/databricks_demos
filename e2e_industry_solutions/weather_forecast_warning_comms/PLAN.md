@@ -10,8 +10,8 @@ Status: phases 1-3 built in dev (ingestion, medallion pipeline, risk flags + adv
 ## 1. Customer problem (industry framing)
 
 * Industry: Public sector - national meteorological / civil protection agencies.
-* Customer persona: a civil protection agency (e.g. Costa Rica CNE, Panama SINAPROC,
-  Peru INDECI-style) that must warn citizens and farmers before floods, landslides,
+* Customer persona: a civil protection agency (e.g. Costa Rica CNE, Guatemala CONRED,
+  Panama SINAPROC) that must warn citizens and farmers before floods, landslides,
   heatwaves and droughts, and today sends generic, one-language bulletins.
 * Pain: generic warnings are ignored; no feedback on whether forecasts matched what people
   experienced; ENSO-driven seasonal risk is not translated into local action.
@@ -21,15 +21,15 @@ Status: phases 1-3 built in dev (ingestion, medallion pipeline, risk flags + adv
 
 ## 2. Pilot region
 
-Peru, Ecuador, Colombia, Panama, Costa Rica. Contrasting ENSO impacts: El Nino floods coastal
-Peru/Ecuador, dries Colombia and the Pacific side of Costa Rica/Panama (Dry Corridor).
+Central America: Guatemala, Belize, El Salvador, Honduras, Nicaragua, Costa Rica, Panama.
+El Nino brings drought to the Pacific-side Dry Corridor (GT, SV, HN, NI) and rain to parts of
+the Caribbean side; hurricanes and floods hit both coasts.
 Languages: Spanish, English (extensible).
 
 Coverage (decided): land grid + towns.
-* Grid: 20 km for PE/CO/EC (6,774 cells), 10 km for CR/PA (1,267), land only, lakes excluded
-  (8,041 total; measured, see DECISIONS.md #4 and #11).
-* Towns: GeoNames populated places (CC-BY), each mapped to its nearest grid cell, so any town
-  or coordinate resolves to a cell (PoC: main towns only).
+* Grid: 10 km, land only, lakes excluded: 5,233 cells (measured; DECISIONS.md #4 and #11).
+* Towns: 192 GeoNames places (CC-BY): national/department/province capitals and towns >= 30,000,
+  each mapped to its nearest grid cell.
 * Budget: fits Open-Meteo's free tier at 1 call/point; limits and horizon in ARCHITECTURE.md
   section 8, backfills in DECISIONS.md #12.
 
@@ -40,15 +40,15 @@ Coverage (decided): land grid + towns.
 | Lakeflow | `daily_refresh` job: landing notebook (Open-Meteo, NOAA ONI, GDACS, reference data) -> SDP pipeline bronze/silver/gold with expectations | Built, full grid |
 | Unity Catalog | Dev/prod catalogs, table comments, lineage; add `domain`/`pii` tags and a gold-only grant for the app service principal | Built; tags and grant to add |
 | GenAI | Rule-based risk flags in gold + `gold.advisories` from `ai_query` (2 languages x 3 user types) | Built |
-| Lakebase | Synced tables from the gold summary and advisories; `citizen_feedback` table written by the app | To build |
+| Lakebase | Synced tables from the gold summary and advisories; `citizen_feedback` table written by the app | Built |
 | Genie Agent | Space over the gold tables for agency analysts, with instructions and sample questions | To build |
-| App | One-page Dash app: pick a town, see 13 days, risk flags, ENSO and the advisory; send feedback | To build |
+| App | One-page Dash app: pick a town, see 13 days, risk flags, ENSO and the advisory; send feedback | Built |
 
 ## 4. Risk flags and advisories (GenAI)
 
-* Flags per cell over the next 3 days in `gold.location_weather_summary`: heavy rain, heat, strong
-  wind (rain >= 50 mm/day, apparent max >= 41 C, gusts >= 60 km/h; 35 C flagged most lowlands).
-* Advisories for the 109 main towns (`silver.dim_town`), flagged or not, in ES/EN for citizens,
+* Flags per cell in `gold.location_weather_summary`: warnings for days 1-3 and an outlook for days
+  4-7 (less certain): heavy rain, heat, strong wind (rain >= 50 mm/day, apparent max >= 41 C, gusts >= 60 km/h; 35 C flagged most lowlands).
+* Advisories for the 192 main towns (`silver.dim_town`), flagged or not, in ES/EN for citizens,
   farmers and municipalities; rebuilt once a day (DECISIONS #7). Flagged cells without a town: roadmap.
 * Model: `databricks-qwen3-next-80b-a3b-instruct`, fallback `databricks-gpt-oss-20b` (DECISIONS #6).
 * Guardrails: prompts get values from gold only; no invented numbers or causes (the smoke test
@@ -58,7 +58,7 @@ Coverage (decided): land grid + towns.
 
 * The app reads Lakebase only (synced tables) and writes feedback: location, date, observed
   condition, forecast rating 1-5, comment. Auth: app service principal, OAuth to Lakebase.
-* Genie sample questions: "Which cells have heavy-rain flags in the next 3 days in Peru?",
+* Genie sample questions: "Which towns have heavy-rain flags in the next 3 days in Guatemala?",
   "Where does El Nino add drought risk?". Separate from the app.
 
 ## 6. Evidence plan

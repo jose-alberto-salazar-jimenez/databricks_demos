@@ -1,12 +1,14 @@
 -- Per-cell weather summary with today, past, and future outlook plus ENSO, and rule-based risk
--- flags over the next 3 days (today + 2), the PoC stand-in for the deferred ML model. Thresholds:
+-- flags: warnings for days 1-3 (today + 2) and an outlook for days 4-7 (same thresholds, less
+-- certain), the PoC stand-in for the deferred ML model. Thresholds:
 -- rain >= 50 mm/day; apparent max >= 41 C ("danger" band of the NWS heat index, a similar index;
 -- 35 C flagged most tropical lowland cells); gusts >= 60 km/h.
 CREATE OR REFRESH MATERIALIZED VIEW ${gold_schema}.location_weather_summary
 COMMENT 'Per-cell summary: today + past avg + future outlook + 3-day risk flags + ENSO context'
 AS
-WITH latest AS (
-  SELECT MAX(run_date) AS run_date FROM ${silver_schema}.weather_forecast_daily
+WITH latest AS (  -- newest ingest per cell (not the highest label), so partial and re-labelled runs work
+  SELECT cell_id, max_by(run_date, ingested_at) AS run_date
+  FROM ${silver_schema}.weather_forecast_daily GROUP BY cell_id
 ),
 daily AS (
   SELECT
@@ -15,13 +17,14 @@ daily AS (
     w.precipitation_probability_max, w.wind_speed_10m_max,
     w.wind_gusts_10m_max, w.weather_code, w.uv_index_max, w.apparent_temperature_max,
     w.forecast_date BETWEEN w.run_date AND date_add(w.run_date, 2) AS next3,
+    w.forecast_date BETWEEN date_add(w.run_date, 3) AND date_add(w.run_date, 6) AS days4_7,
     CASE
       WHEN w.forecast_date < w.run_date THEN 'past'
       WHEN w.forecast_date = w.run_date THEN 'today'
       ELSE 'future'
     END AS period
   FROM ${silver_schema}.weather_forecast_daily w
-  INNER JOIN latest l ON w.run_date = l.run_date
+  INNER JOIN latest l ON w.cell_id = l.cell_id AND w.run_date = l.run_date
 ),
 enso AS (
   SELECT anomaly, enso_phase
@@ -55,6 +58,12 @@ SELECT
   ROUND(MAX(CASE WHEN next3 THEN precipitation_sum END), 1) AS rain_3d_max_mm,
   ROUND(MAX(CASE WHEN next3 THEN apparent_temperature_max END), 1) AS heat_3d_max_c,
   ROUND(MAX(CASE WHEN next3 THEN wind_gusts_10m_max END), 1) AS gust_3d_max_kmh,
+  ROUND(MAX(CASE WHEN days4_7 THEN precipitation_sum END), 1) AS rain_4_7_max_mm,
+  ROUND(MAX(CASE WHEN days4_7 THEN apparent_temperature_max END), 1) AS heat_4_7_max_c,
+  ROUND(MAX(CASE WHEN days4_7 THEN wind_gusts_10m_max END), 1) AS gust_4_7_max_kmh,
+  -- 13-day series for the app chart (synced to Lakebase as JSONB)
+  array_sort(collect_list(named_struct('date', forecast_date, 'tmax', temperature_2m_max,
+    'tmin', temperature_2m_min, 'rain_mm', precipitation_sum, 'gust_kmh', wind_gusts_10m_max))) AS daily_series,
   MAX(e.enso_phase) AS enso_phase,
   MAX(e.anomaly) AS enso_anomaly
 FROM daily d
@@ -69,5 +78,9 @@ SELECT *,
   coalesce(nullif(concat_ws(', ',
     CASE WHEN rain_3d_max_mm >= 50 THEN 'heavy rain' END,
     CASE WHEN heat_3d_max_c >= 41 THEN 'extreme heat' END,
-    CASE WHEN gust_3d_max_kmh >= 60 THEN 'strong wind' END), ''), 'none') AS warnings
+    CASE WHEN gust_3d_max_kmh >= 60 THEN 'strong wind' END), ''), 'none') AS warnings,
+  coalesce(nullif(concat_ws(', ',
+    CASE WHEN rain_4_7_max_mm >= 50 THEN 'heavy rain' END,
+    CASE WHEN heat_4_7_max_c >= 41 THEN 'extreme heat' END,
+    CASE WHEN gust_4_7_max_kmh >= 60 THEN 'strong wind' END), ''), 'none') AS outlook
 FROM agg;

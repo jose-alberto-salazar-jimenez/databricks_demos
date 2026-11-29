@@ -12,6 +12,7 @@ AS
 SELECT
   cell_id,
   CAST(run_date AS DATE) AS run_date,
+  CAST(ingested_at AS TIMESTAMP) AS ingested_at,
   data_source,
   request_mode,
   source_model,

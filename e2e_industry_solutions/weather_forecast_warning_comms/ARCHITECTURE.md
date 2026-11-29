@@ -50,10 +50,10 @@ sequenceDiagram
   participant P as SDP pipeline
   participant L as LLM (system.ai)
   participant LB as Lakebase
-  J->>API: fetch 8,041 grid points (yesterday + today + 11d, 10 daily vars), ONI, GDACS
+  J->>API: fetch 5,233 grid points (yesterday + today + 11d, 10 daily vars), ONI, GDACS
   API-->>V: JSON files (one folder per source/date)
   J->>P: update bronze -> silver -> gold (risk flags)
-  P->>L: advisories: 109 towns x 2 languages x 3 user types
+  P->>L: advisories: 192 towns x 2 languages x 3 user types
   J->>LB: refresh synced tables
 ```
 
@@ -86,8 +86,8 @@ erDiagram
 ```
 
 * Grain: one row per grid cell per day (forecasts: per cell, run date, target date).
-* `cell_id`: deterministic id from rounded lat/lon and grid size (20 km PE/CO/EC, 10 km CR/PA).
-* Towns (GeoNames, 109 main towns) map to their nearest `cell_id`.
+* `cell_id`: deterministic id from rounded lat/lon and grid size (10 km).
+* Towns (GeoNames, 192 main towns) map to their nearest `cell_id`.
 * Governance: comments on all tables, tags (`domain`, `pii`), app service principal has
   SELECT on gold only (column masks: roadmap).
 
@@ -149,7 +149,7 @@ Flow: feature branch -> PR (bundle validate in CI) -> merge to main -> deploy pr
 ## 8. Non-functional design
 
 * Cost: daily batch, serverless compute, open low-cost LLM, cached advisories.
-* Limits: 8,041 points/day within Open-Meteo free tier (10k/day, 5k/hour, 600/min, 300k/month).
+* Limits: 5,233 points/day within Open-Meteo free tier (10k/day, 5k/hour, 600/min, 300k/month).
   One location = 1 call only while <=10 variables and <=14 days, so the request stays at that size;
   the ingestion notebook rate-limits to 550/min and 4,800/hour (full grid ~1h45m) and stops a
   run whose weighted calls would exceed `daily_call_budget` (9,500).
