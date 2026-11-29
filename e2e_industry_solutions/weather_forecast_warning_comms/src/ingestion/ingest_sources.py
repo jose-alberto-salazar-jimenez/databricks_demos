@@ -1,8 +1,9 @@
 # Databricks notebook source
+# DBTITLE 1,About
 # MAGIC %md
 # MAGIC # Ingest sources -> landing volume (bronze input)
 # MAGIC Daily task of the `daily_refresh` job. Lands raw files, one folder per source and `run_date`:
-# MAGIC reference data if missing (Natural Earth boundaries and lakes, land grid `reference/grid_cells_v2/`,
+# MAGIC reference data if missing (Natural Earth boundaries and lakes, land grid `reference/grid_cells_v3/`,
 # MAGIC GeoNames), then daily NOAA ONI, GDACS (last 30 days) and Open-Meteo (10 daily vars, yesterday +
 # MAGIC today + 11 days, 1 call/point). Folders, free-tier limits and the `daily_call_budget` guard:
 # MAGIC ARCHITECTURE.md sections 4 and 8. Landed batches for a `run_date` are skipped, so runs resume.
@@ -14,6 +15,7 @@
 
 # DBTITLE 1,Parameters
 import datetime as dt, json
+from zoneinfo import ZoneInfo
 import context_lib as ctx  # grid, GeoNames, ENSO, GDACS (same folder)
 import ingest_lib as lib   # Open-Meteo downloader, rate limiter, writers
 import source_registry as reg  # GRID_DIR and source metadata
@@ -21,8 +23,9 @@ import source_registry as reg  # GRID_DIR and source metadata
 dbutils.widgets.text("catalog", "weather_forecast_warnings_comms")
 dbutils.widgets.text("schema", "bronze")
 dbutils.widgets.text("volume", "landing")
-dbutils.widgets.text("run_date", "")          # blank = today (UTC)
-dbutils.widgets.text("countries", "PER,ECU,COL,PAN,CRI")
+dbutils.widgets.text("run_date", "")          # blank = today in `timezone`
+dbutils.widgets.text("timezone", "America/Costa_Rica")  # local day = Open-Meteo days (timezone=auto)
+dbutils.widgets.text("countries", "GTM,BLZ,SLV,HND,NIC,CRI,PAN")
 dbutils.widgets.text("max_points", "0")       # 0 = all grid points (testing: e.g. 50)
 dbutils.widgets.text("sources", "reference,enso,gdacs,forecast")
 dbutils.widgets.text("past_days", "1")       # yesterday
@@ -31,7 +34,7 @@ dbutils.widgets.text("daily_call_budget", "9500")  # stay under the 10k/day free
 
 w = dbutils.widgets.get
 ROOT = f"/Volumes/{w('catalog')}/{w('schema')}/{w('volume')}"
-RUN_DATE = w("run_date") or dt.datetime.now(dt.timezone.utc).date().isoformat()
+RUN_DATE = w("run_date") or dt.datetime.now(ZoneInfo(w("timezone"))).date().isoformat()
 COUNTRIES = [c.strip() for c in w("countries").split(",") if c.strip()]
 MAX_POINTS = int(w("max_points"))
 SOURCES = set(s.strip() for s in w("sources").split(","))

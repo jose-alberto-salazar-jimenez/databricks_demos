@@ -5,8 +5,8 @@
 -- Nested daily arrays are exploded in silver.weather_forecast_daily.
 CREATE OR REFRESH STREAMING TABLE ${bronze_schema}.open_meteo_forecast_raw (
   CONSTRAINT valid_cell_id EXPECT (cell_id IS NOT NULL),
-  -- pilot-region extent incl. Galapagos (-91.6) and San Andres (12.2N), with margin
-  CONSTRAINT valid_coords EXPECT (latitude BETWEEN -19 AND 13 AND longitude BETWEEN -92.5 AND -66),
+  -- Central America (Guatemala to Panama) with margin; earlier South American runs stay in bronze
+  CONSTRAINT valid_coords EXPECT (latitude BETWEEN -19 AND 19 AND longitude BETWEEN -93 AND -66),
   CONSTRAINT valid_run_date EXPECT (run_date IS NOT NULL)
 )
 COMMENT 'Raw Open-Meteo forecast API responses (daily + backfill_recent)';

@@ -97,13 +97,19 @@ def gdacs_events(iso3, start, end, max_pages=20):
 
 def land_gdacs(root, run_date, countries, ingested_at, lookback_days=30, start=None,
                request_mode="daily", subdir="gdacs"):
-    """One file per country; a marker row when there are no events so every run is auditable."""
+    """One file per country; a marker row when there are no events so every run is auditable.
+    GDACS answers intermittent HTTP 400s/timeouts: a failed country gets a gdacs_unavailable marker
+    and the run continues, so an outage never blocks the weather forecast (silver keeps Features)."""
     start, n = start or (dt.date.fromisoformat(run_date) - dt.timedelta(days=lookback_days)).isoformat(), 0
     for iso3 in countries:
-        feats = gdacs_events(iso3, start, run_date)
+        try:
+            feats, marker = gdacs_events(iso3, start, run_date), {"type": "no_events"}
+        except Exception as e:  # noqa: BLE001 - any GDACS failure is recorded, not raised
+            feats, marker = [], {"type": "gdacs_unavailable"}  # no new column: bronze schema stays
+            print(f"GDACS {iso3} unavailable: {e}")
         meta = {"query_iso3": iso3, "query_from": start, "query_to": run_date, "run_date": run_date,
                 "ingested_at": ingested_at, **reg.tags("gdacs", request_mode)}
         write_jsonl(f"{root}/{subdir}/run_date={run_date}/{iso3}.jsonl",
-                    [{**meta, **f} for f in feats] or [{**meta, "type": "no_events"}])
+                    [{**meta, **f} for f in feats] or [{**meta, **marker}])
         n += len(feats)
     return n

@@ -29,8 +29,8 @@ variables:
     description: PAUSED or UNPAUSED (dev mode pauses schedules automatically)
     default: UNPAUSED
   refresh_timezone:
-    description: Timezone for the daily refresh (UTC-5, no DST)
-    default: America/Bogota
+    description: Timezone of the daily schedule and of run_date (UTC-6, no DST; Panama is UTC-5)
+    default: America/Costa_Rica
   llm_endpoint:
     description: Unity Catalog model service (system.ai) for advisories
     default: system.ai.qwen3-next-80b-a3b-instruct
@@ -49,6 +49,7 @@ targets:
       host: https://dbc-9ce31297-2bf5.cloud.databricks.com
     variables:
       catalog: weather_forecast_warnings_comms_dev
+      refresh_pause_status: PAUSED # dev runs on demand (the default UNPAUSED ran dev daily)
 
   prod:
     # Shared deployment. Today deployed by the owner; to be moved to a GitHub Actions
