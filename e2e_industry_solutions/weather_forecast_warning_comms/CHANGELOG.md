@@ -10,7 +10,7 @@ under `[Unreleased]`; its last commit moves them to the new version. Full histor
 * Genie agent over gold and `dim_town`: instructions, joins, filters, 3 example SQLs, 4 sample
   questions, 7 benchmarks (7/7); config exported to `src/genie_space.yml`.
 * `src/governance.sql`: `domain`/`license` tags, gold-only grant for the app service principal.
-* App: light/dark theme and phone-style layout (`src/app/assets/style.css`).
+* App: country map with flagged towns (`maps.py`), light/dark theme, phone layout (`assets/style.css`).
 
 ### Changed
 

@@ -69,19 +69,13 @@ One file, `evidence/evidence.md`: run summaries, advisory review, Lakebase round
 | --- | --- |
 | Trained 72h risk model + serving endpoint | Needs labelled history: ERA5 backfill (commit 7a9aad3) and citizen feedback |
 | Feedback sync to bronze, forecast skill metrics | Needs feedback volume; the PoC shows the write path |
-| User profiles, map picker, SMS channels | UX scale-out; town search covers the demo |
+| User profiles, map tiles and picker, SMS | UX scale-out; country map + town search cover the demo |
 | Prod deployment by a service principal | Demo runs in one workspace (DECISIONS #14) |
 
 ## 8. Phases
 
-| # | Phase | Done when |
-| --- | --- | --- |
-| 1 | Foundation (done) | `bundle validate` passes |
-| 2 | Ingestion + SDP medallion (done) | Gold populated for every country |
-| 3 | Risk flags + advisories (done) | Advisories in ES/EN for 3 user types, sample reviewed |
-| 4 | Lakebase + app (done) | Feedback sent from the app lands in Lakebase for a chosen town |
-| 5 | Genie + governance (done) | Genie answers the sample questions; tags and grant applied |
-| 6 | Evidence, deck, push | Scorer limits met (30 files, 9k chars/file, 90k total), no secrets |
+Done: 1 foundation, 2 ingestion + medallion, 3 flags + advisories, 4 Lakebase + app (feedback
+round trip), 5 Genie + governance. Open: 6 evidence, deck, push within the scorer limits.
 
 ## 9. Open items
 

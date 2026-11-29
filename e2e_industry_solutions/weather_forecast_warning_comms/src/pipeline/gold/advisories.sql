@@ -1,9 +1,6 @@
--- Preventive advisories per main town, language and user type, written by an LLM (ai_query) from
--- gold values only. Rebuilt on each pipeline update (daily): 192 towns x 2 languages x 3 user
--- types: warnings for days 1-3, then a less certain outlook for days 4-7, then actions. The
--- fallback model is called only for rows where the primary call failed.
--- Guardrail: numbers_ok is true when every number in the text is one of the injected values
--- ("24 hours/horas" allowed as a rewording of daily rain); the app shows only numbers_ok rows.
+-- LLM advisories (ai_query) from gold values only, per town x language x user type, rebuilt daily:
+-- days 1-3 warnings, days 4-7 outlook, actions. Fallback model only where the primary failed.
+-- numbers_ok: every number is an injected value ("24 hours/horas" allowed); the app shows only those.
 CREATE OR REFRESH MATERIALIZED VIEW ${gold_schema}.advisories (
   CONSTRAINT advisory_generated EXPECT (advisory_text IS NOT NULL),
   CONSTRAINT numbers_from_forecast EXPECT (numbers_ok)

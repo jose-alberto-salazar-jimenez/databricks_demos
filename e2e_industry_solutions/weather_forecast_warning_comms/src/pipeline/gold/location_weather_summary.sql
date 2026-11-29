@@ -1,8 +1,5 @@
--- Per-cell weather summary with today, past, and future outlook plus ENSO, and rule-based risk
--- flags: warnings for days 1-3 (today + 2) and an outlook for days 4-7 (same thresholds, less
--- certain), the PoC stand-in for the deferred ML model. Thresholds:
--- rain >= 50 mm/day; apparent max >= 41 C ("danger" band of the NWS heat index, a similar index;
--- 35 C flagged most tropical lowland cells); gusts >= 60 km/h.
+-- Per-cell summary + ENSO + rule-based flags (PoC stand-in for an ML model): warnings days 1-3,
+-- outlook days 4-7. Rain >= 50 mm/day, apparent max >= 41 C (NWS "danger"), gusts >= 60 km/h.
 CREATE OR REFRESH MATERIALIZED VIEW ${gold_schema}.location_weather_summary
 COMMENT 'Per-cell summary: today + past avg + future outlook + 3-day risk flags + ENSO context'
 AS

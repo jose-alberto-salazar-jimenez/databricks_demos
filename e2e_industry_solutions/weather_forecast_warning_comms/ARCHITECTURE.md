@@ -69,7 +69,7 @@ concern; every file under 9,000 characters.
 
 * Stateless instances on Databricks Apps; reads hit Lakebase only (no warehouse on the request path).
 * Auth: app service principal, fresh OAuth token per connection; no secrets; bound SQL parameters.
-* Country -> town -> language -> persona; only `numbers_ok` advisories are shown.
+* Country -> town -> language -> persona; country map (`maps.py`); only `numbers_ok` advisories shown.
 
 ## 5. Environments
 
@@ -84,9 +84,7 @@ deployed by a service principal. Flow: feature branch -> PR -> merge to main -> 
 ## 6. Non-functional design
 
 * Cost: daily batch, serverless, open low-cost LLM, cached advisories.
-* Limits: 5,233 calls/day within Open-Meteo's free tier (10k/day, 5k/hour, 600/min). One location
-  is 1 call while <= 10 variables and <= 14 days; the notebook rate-limits (550/min, 4,800/hour)
-  and stops a run over `daily_call_budget` (9,500).
-* Horizon: yesterday + today + 11 days per run; the past builds up from stored runs.
-* Reliability: idempotent loads per run date, resumable batches; a GDACS outage is recorded, not fatal.
-* Quality and LLM safety: SDP expectations; values injected from gold; `numbers_ok` rejects other numbers.
+* Limits: 5,233 calls/day in Open-Meteo's free tier (10k/day; 1 call while <= 10 variables, <= 14 days);
+  rate limits 550/min, 4,800/hour; runs stop over `daily_call_budget` (9,500).
+* Reliability: idempotent, resumable loads per run date; a GDACS outage is recorded, not fatal.
+* Quality: SDP expectations; LLM values injected from gold; `numbers_ok` rejects other numbers.

@@ -14,7 +14,7 @@ Seasonal ENSO risk (El Nino / La Nina) is rarely translated into local, practica
 
 ## What the solution does
 
-A citizen, farmer or municipal officer picks a town and gets:
+A citizen, farmer or municipal officer picks a country and town (shown on a map) and gets:
 
 * Yesterday, today and the next 11 days (rain, temperature, wind); the past 11 days build up from daily runs.
 * Heavy-rain, heat and wind warnings for days 1-3 and an outlook for days 4-7 (rule-based), plus
@@ -27,15 +27,9 @@ Agency analysts ask questions in natural language through a Genie Agent over the
 
 ## Databricks capabilities used
 
-| Stage | Capability | Role |
-| --- | --- | --- |
-| Ingest | Lakeflow Jobs + Spark Declarative Pipelines | Daily API landing, bronze/silver/gold |
-| Govern | Unity Catalog | Catalogs per environment, lineage, tags, grants |
-| Intelligence | `ai_query` on `system.ai` models | Multilingual, user-type advisories with a numbers guardrail |
-| Serve | Lakebase | Low-latency app reads, citizen feedback writes |
-| Ask | Genie Agent | Natural-language analytics for agency analysts |
-| Surface | Databricks Apps (Dash) | Citizen-facing application |
-| Deploy | Declarative Automation Bundles + GitHub | Reproducible dev/prod deployment |
+Lakeflow Jobs + Spark Declarative Pipelines, Unity Catalog, `ai_query` on `system.ai` models,
+Lakebase, Genie Agent, Databricks Apps (Dash), Declarative Automation Bundles + GitHub; what each
+does: PLAN.md section 3.
 
 ## Data (public or synthetic only)
 

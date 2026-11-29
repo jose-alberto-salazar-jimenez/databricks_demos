@@ -12,24 +12,13 @@ Ecuador, Colombia, Panama, Costa Rica, 8,041 cells); from 1.5.0 the region is Ce
 
 ## 2. Lakeflow: ingestion and medallion pipeline (phase 2)
 
-Sources answered HTTP 200 from serverless (GDACS 204 when no events). Open-Meteo free tier:
-<10,000 calls/day, 5,000/hour, 600/min; more than 10 variables or 14 days count as extra calls.
-
-Full-grid run, run_date 2026-11-27: `ingest_sources` 67.8 min (8,060 calls, 81 batches), pipeline 1.5 min.
-
-| Dataset | Rows | Check |
-| --- | --- | --- |
-| silver `weather_forecast_daily` | 104,780 | 8,060 x 13 days, 0 duplicate keys |
-| bronze / silver ENSO | 922 / 921 | ONI lines minus header; El Nino, ONI +2.46 |
-| bronze / silver GDACS | 34 / 32 | multi-country events deduplicated |
-| gold `location_weather_summary` | 8,060 | every cell present |
-
-* Re-runs of a run_date skip landed batches and silver keeps the latest ingest, so loads are idempotent.
+* Full grid (2026-11-27): 8,060 calls, 81 batches, 67.8 min + pipeline 1.5 min; silver 104,780 rows
+  = 8,060 x 13 days, 0 duplicate keys; ENSO 921 rows (El Nino, ONI +2.46); GDACS 34 -> 32 deduplicated.
+* Idempotent: re-runs skip landed batches; silver keeps the latest ingest.
 * `valid_coords` warned on 9 of 50 test rows (box too narrow); widened, then 0 warned / 0 dropped.
-* Lake cells: Titicaca cells reported highs near -10 C (the models' lake surface). Natural Earth
-  lakes removed: 8,060 -> 8,041 cells, 0 highs below 0 C.
-* Run 579620707769004 (2026-11-29): all 4 tasks succeeded first try; 8,041 calls; silver
-  104,533 rows = 8,041 x 13. Central America test (BLZ, SLV): 440 calls, 3.5 min, all tasks green.
+* Lake cells reported highs near -10 C (the models' lake surface): lakes removed, 0 highs below 0 C.
+* Run 579620707769004 (2026-11-29): 4/4 tasks first try, 8,041 calls, silver 104,533 = 8,041 x 13.
+  Central America test (BLZ, SLV): 440 calls, 3.5 min, all tasks green.
 
 ## 3. GenAI: risk flags and advisories (phase 3)
 

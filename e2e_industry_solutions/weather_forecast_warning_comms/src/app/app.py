@@ -2,11 +2,12 @@
 feedback form. Reads Lakebase synced tables, writes its own schema; service-principal OAuth, no secrets."""
 import os
 
-import plotly.graph_objects as go
 import psycopg
 from dash import Dash, Input, Output, State, dcc, html, no_update
 from databricks.sdk import WorkspaceClient
 from psycopg.rows import dict_row
+
+from maps import blank, day_chart, town_map
 
 w = WorkspaceClient()
 SCHEMA = os.environ.get("PG_SCHEMA", "gold")
@@ -52,14 +53,6 @@ def field(label, control):
     return html.Div([html.Label(label), control], className="field")
 
 
-def styled(fig, theme):
-    """Chart colours follow the light/dark theme; transparent so the card shows through."""
-    return fig.update_layout(template="plotly_dark" if theme == "dark" else "plotly_white",
-                             paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
-                             margin={"t": 40, "l": 30, "r": 30, "b": 30}, xaxis={"tickformat": "%d %b"},
-                             legend={"orientation": "h", "x": 0, "y": 1.02, "yanchor": "bottom"})
-
-
 countries = sorted({t["country"] for t in TOWNS}, key=lambda c: COUNTRY_NAMES.get(c, c))
 app.layout = html.Div(id="root", className="page light", children=html.Div(className="phone", children=html.Div(
     className="screen", children=[
@@ -75,6 +68,7 @@ app.layout = html.Div(id="root", className="page light", children=html.Div(class
                   options=[{"label": "Español", "value": "es"}, {"label": "English", "value": "en"}])),
             field("Persona / Perfil", dcc.Dropdown(id="user", value="citizen", clearable=False,
                   options=[{"label": v, "value": k} for k, v in USERS.items()]))]),
+        dcc.Graph(id="map", config={"displayModeBar": False}, style={"height": "280px"}),
         html.Div(className="card", children=[html.H4(id="warnings"), html.P(id="advisory"), html.Small(id="context")]),
         dcc.Graph(id="chart", config={"displayModeBar": False}, style={"height": "260px"}),
         html.Div(className="card", children=[
@@ -98,16 +92,20 @@ def towns_for(country):
     return [{"label": t["town"], "value": t["town_id"]} for t in TOWNS if t["country"] == country], None
 
 
-@app.callback(Output("warnings", "children"), Output("advisory", "children"),
-              Output("context", "children"), Output("chart", "figure"),
+@app.callback(Output("map", "figure"), Output("warnings", "children"), Output("advisory", "children"),
+              Output("context", "children"), Output("chart", "figure"), Input("country", "value"),
               Input("town", "value"), Input("lang", "value"), Input("user", "value"), Input("theme", "value"))
-def show(town_id, lang, user, theme):
+def show(country, town_id, lang, user, theme):
+    pts = query(f"""SELECT a.town_id, a.town, a.warnings, s.lat, s.lon FROM {ADVICE} a JOIN {SUMMARY} s
+        ON s.cell_id = a.cell_id WHERE a.country = %s AND a.language = 'es' AND a.user_type = 'citizen'""",
+                (country,)) if country else []
+    geo = town_map(pts, country, town_id, theme) if pts else blank(theme)
     if not town_id:
-        return "", "Select a country and a town. / Seleccione un país y una ciudad.", "", styled(go.Figure(), theme)
+        return geo, "", "Select a country and a town. / Seleccione un país y una ciudad.", "", blank(theme)
     rows = query(f"SELECT * FROM {ADVICE} WHERE town_id = %s AND language = %s AND user_type = %s",
                  (town_id, lang, user))
     if not rows:
-        return "", "No advisory for this selection yet.", "", styled(go.Figure(), theme)
+        return geo, "", "No advisory for this selection yet.", "", blank(theme)
     a = rows[0]
     s = query(f"SELECT daily_series FROM {SUMMARY} WHERE cell_id = %s", (a["cell_id"],))
     days = s[0]["daily_series"] if s else []
@@ -119,13 +117,7 @@ def show(town_id, lang, user, theme):
            f"{a['heat_3d_max_c']} C, gusts {a['gust_3d_max_kmh']} km/h | days 4-7: {a['rain_4_7_max_mm']} mm, "
            f"{a['heat_4_7_max_c']} C, {a['gust_4_7_max_kmh']} km/h | ENSO: {a['enso_phase']} "
            f"(ONI {a['enso_anomaly']:+.2f})")
-    x = [d["date"] for d in days]
-    fig = go.Figure([
-        go.Bar(x=x, y=[d["rain_mm"] for d in days], name="Rain mm", yaxis="y2", opacity=0.4),
-        go.Scatter(x=x, y=[d["tmax"] for d in days], name="Max C"),
-        go.Scatter(x=x, y=[d["tmin"] for d in days], name="Min C")])
-    fig.update_layout(yaxis={"title": "C"}, yaxis2={"title": "mm", "overlaying": "y", "side": "right"})
-    return warn, text, ctx, styled(fig, theme)
+    return geo, warn, text, ctx, day_chart(days, theme)
 
 
 @app.callback(Output("sent", "children"), Output("comment", "value"), Output("rating", "value"),
