@@ -1,6 +1,5 @@
-"""Citizen app (Dash): pick a town, read the 3-day warnings, 13-day chart and an advisory for your
-language and user type, and send feedback. Reads gold tables synced to Lakebase; writes feedback to
-an app-owned schema. Auth: the app's service principal with short-lived OAuth (no secrets)."""
+"""Citizen app (Dash): warnings, outlook, 13-day chart and advisory per town, language and user type;
+feedback form. Reads Lakebase synced tables, writes its own schema; service-principal OAuth, no secrets."""
 import os
 
 import plotly.graph_objects as go
@@ -45,38 +44,51 @@ with connect() as c:  # the service principal creates (and owns) its schema
 TOWNS = query(f"SELECT DISTINCT town_id, town, country, cell_id FROM {ADVICE} ORDER BY country, town")
 BY_ID = {t["town_id"]: t for t in TOWNS}
 
-app = Dash(__name__, title="Weather warnings")
-row = {"display": "flex", "gap": "12px", "marginBottom": "12px"}
+app = Dash(__name__, title="Weather warnings")  # assets/style.css: phone frame, light/dark themes
 
 
 def field(label, control):
     """A filter with its title above it."""
-    return html.Div([html.Label(label, style={"fontWeight": "bold"}), control], style={"flex": 1})
+    return html.Div([html.Label(label), control], className="field")
+
+
+def styled(fig, theme):
+    """Chart colours follow the light/dark theme; transparent so the card shows through."""
+    return fig.update_layout(template="plotly_dark" if theme == "dark" else "plotly_white",
+                             paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
+                             margin={"t": 10, "l": 30, "r": 30, "b": 30}, legend={"orientation": "h"})
 
 
 countries = sorted({t["country"] for t in TOWNS}, key=lambda c: COUNTRY_NAMES.get(c, c))
-app.layout = html.Div(style={"maxWidth": "920px", "margin": "auto", "fontFamily": "sans-serif"}, children=[
-    html.H2("Preventive weather advisories / Avisos preventivos"),
-    html.Div(style=row, children=[
-        field("Country / País", dcc.Dropdown(id="country", placeholder="Select a country",
-              options=[{"label": COUNTRY_NAMES.get(c, c), "value": c} for c in countries])),
-        field("Town / Ciudad", dcc.Dropdown(id="town", placeholder="Select a country first", options=[])),
-        field("Language / Idioma", dcc.Dropdown(id="lang", value="es", clearable=False,
-              options=[{"label": "Español", "value": "es"}, {"label": "English", "value": "en"}])),
-        field("Persona / Perfil", dcc.Dropdown(id="user", value="citizen", clearable=False,
-              options=[{"label": v, "value": k} for k, v in USERS.items()]))]),
-    html.H4(id="warnings"),
-    html.P(id="advisory", style={"fontSize": "1.1em"}),
-    html.Small(id="context"),
-    dcc.Graph(id="chart"),
-    html.H4("How was the weather where you are? / ¿Cómo estuvo el clima?"),
-    html.Div(style=row, children=[
-        dcc.Dropdown(id="observed", options=OBSERVED, value=OBSERVED[0], clearable=False, style={"flex": 1}),
-        dcc.RadioItems(id="rating", value=4, inline=True, style={"flex": 1},
-                       options=[{"label": f" {i}", "value": i} for i in range(1, 6)])]),
-    dcc.Textarea(id="comment", placeholder="Comment (optional)", style={"width": "100%"}),
-    html.Button("Send feedback / Enviar", id="send"),
-    html.Span(id="sent", style={"marginLeft": "12px"})])
+app.layout = html.Div(id="root", className="page light", children=html.Div(className="phone", children=html.Div(
+    className="screen", children=[
+        html.Div(className="bar", children=[
+            html.H3("Avisos preventivos / Weather advisories"),
+            dcc.RadioItems(id="theme", value="light", inline=True, className="theme",
+                           options=[{"label": "Light", "value": "light"}, {"label": "Dark", "value": "dark"}])]),
+        html.Div(className="filters", children=[
+            field("Country / País", dcc.Dropdown(id="country", placeholder="Select a country",
+                  options=[{"label": COUNTRY_NAMES.get(c, c), "value": c} for c in countries])),
+            field("Town / Ciudad", dcc.Dropdown(id="town", placeholder="Country first", options=[])),
+            field("Language / Idioma", dcc.Dropdown(id="lang", value="es", clearable=False,
+                  options=[{"label": "Español", "value": "es"}, {"label": "English", "value": "en"}])),
+            field("Persona / Perfil", dcc.Dropdown(id="user", value="citizen", clearable=False,
+                  options=[{"label": v, "value": k} for k, v in USERS.items()]))]),
+        html.Div(className="card", children=[html.H4(id="warnings"), html.P(id="advisory"), html.Small(id="context")]),
+        dcc.Graph(id="chart", config={"displayModeBar": False}, style={"height": "260px"}),
+        html.Div(className="card", children=[
+            html.H4("How was the weather where you are? / ¿Cómo estuvo el clima?"),
+            dcc.Dropdown(id="observed", options=OBSERVED, value=OBSERVED[0], clearable=False),
+            dcc.RadioItems(id="rating", value=4, inline=True, className="rating",
+                           options=[{"label": f" {i}", "value": i} for i in range(1, 6)]),
+            dcc.Textarea(id="comment", placeholder="Comment (optional)", className="comment"),
+            html.Button("Send feedback / Enviar", id="send"),
+            html.Span(id="sent")])])))
+
+
+@app.callback(Output("root", "className"), Input("theme", "value"))
+def set_theme(theme):
+    return f"page {theme}"
 
 
 @app.callback(Output("town", "options"), Output("town", "value"), Input("country", "value"))
@@ -87,14 +99,14 @@ def towns_for(country):
 
 @app.callback(Output("warnings", "children"), Output("advisory", "children"),
               Output("context", "children"), Output("chart", "figure"),
-              Input("town", "value"), Input("lang", "value"), Input("user", "value"))
-def show(town_id, lang, user):
+              Input("town", "value"), Input("lang", "value"), Input("user", "value"), Input("theme", "value"))
+def show(town_id, lang, user, theme):
     if not town_id:
-        return "", "Select a country and a town. / Seleccione un país y una ciudad.", "", go.Figure()
+        return "", "Select a country and a town. / Seleccione un país y una ciudad.", "", styled(go.Figure(), theme)
     rows = query(f"SELECT * FROM {ADVICE} WHERE town_id = %s AND language = %s AND user_type = %s",
                  (town_id, lang, user))
     if not rows:
-        return "", "No advisory for this selection yet.", "", go.Figure()
+        return "", "No advisory for this selection yet.", "", styled(go.Figure(), theme)
     a = rows[0]
     s = query(f"SELECT daily_series FROM {SUMMARY} WHERE cell_id = %s", (a["cell_id"],))
     days = s[0]["daily_series"] if s else []
@@ -111,9 +123,8 @@ def show(town_id, lang, user):
         go.Bar(x=x, y=[d["rain_mm"] for d in days], name="Rain (mm)", yaxis="y2", opacity=0.4),
         go.Scatter(x=x, y=[d["tmax"] for d in days], name="Max temp (C)"),
         go.Scatter(x=x, y=[d["tmin"] for d in days], name="Min temp (C)")])
-    fig.update_layout(yaxis={"title": "C"}, yaxis2={"title": "mm", "overlaying": "y", "side": "right"},
-                      margin={"t": 20}, legend={"orientation": "h"})
-    return warn, text, ctx, fig
+    fig.update_layout(yaxis={"title": "C"}, yaxis2={"title": "mm", "overlaying": "y", "side": "right"})
+    return warn, text, ctx, styled(fig, theme)
 
 
 @app.callback(Output("sent", "children"), Input("send", "n_clicks"), State("town", "value"),

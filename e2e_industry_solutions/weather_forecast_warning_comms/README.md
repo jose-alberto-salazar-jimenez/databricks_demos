@@ -39,9 +39,7 @@ Agency analysts ask questions in natural language through a Genie Agent over the
 
 ## Data (public or synthetic only)
 
-Open-Meteo (forecast), NOAA CPC ONI (ENSO), GDACS (extreme-event alerts), GeoNames (towns),
-Natural Earth (boundaries, lakes) and demo citizen feedback. No customer data and no
-credentials are stored in this repository.
+Open-Meteo, NOAA CPC ONI, GDACS, GeoNames, Natural Earth, demo feedback. No customer data or credentials.
 
 ## Documentation
 
@@ -60,8 +58,9 @@ weather_forecast_warning_comms/
   resources/          Job, pipeline, volume, app, Lakebase
   src/ingestion/      API landing to the UC volume
   src/pipeline/       SDP bronze / silver / gold
-  src/app/            Dash application
-  evidence/           Run outputs as text
+  src/app/            Dash application (phone layout, light/dark)
+  src/genie_space.yml Genie agent config; src/governance.sql tags and grants
+  evidence/           evidence.md: measured results per stage
   *.md                Documentation
 ```
 
@@ -71,9 +70,6 @@ weather_forecast_warning_comms/
 2. From this folder: `databricks bundle validate -t dev`, then `databricks bundle deploy -t dev`.
 3. Run the daily job once (ingestion, then the medallion pipeline):
    `databricks bundle run -t dev daily_refresh`.
-4. Query `gold.location_weather_summary` in the target catalog (app: later phase).
+4. Start the app with `databricks bundle run -t dev citizen_app`; apply `src/governance.sql` once.
 
-## Contributing
-
-Work on a feature branch, add your change under `[Unreleased]` in CHANGELOG.md, and open a
-pull request. On merge, the `[Unreleased]` entries are moved under a new version number.
+Contributing: feature branch, entry under `[Unreleased]` in CHANGELOG.md, pull request.

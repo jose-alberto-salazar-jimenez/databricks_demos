@@ -1,0 +1,73 @@
+# Genie agent "Weather warnings - Central America", exported 2026-11-29 (ids dropped). Table names
+# are relative to `catalog`. Recreate via the Genie API (POST /api/2.0/genie/spaces); not a bundle resource.
+catalog: weather_forecast_warnings_comms_dev
+description: Days 1-3 weather warnings, days 4-7 outlook and LLM advisories for 192 Central American towns.
+tables:
+  gold.advisories:
+    description: LLM advisories per town, language and user type; publish only numbers_ok rows
+    hidden: [primary_error, prompt, unexpected_numbers]
+    indexed: {language: [], outlook: [], town: [city, ciudad], user_type: [persona, audience, perfil], warnings: []}
+  gold.location_weather_summary:
+    description: "Per-cell forecast summary: days 1-3 warnings, days 4-7 outlook, ENSO"
+    hidden: [daily_series]
+    indexed: {country: [], outlook: [], warnings: []}
+  silver.dim_town:
+    description: Main towns mapped to their nearest grid cell (cell_id)
+    indexed: {country: [país], town: [city, ciudad, municipality, pueblo]}
+text_instructions: |-
+  Answer questions from civil protection analysts about daily weather warnings in Central America.
+  Country codes in the country column: GTM Guatemala, BLZ Belize, SLV El Salvador, HND Honduras, NIC Nicaragua, CRI Costa Rica, PAN Panama.
+  location_weather_summary has one row per ~10 km land grid cell from that cell's latest daily forecast run; run_date is day 1 (local date in the region).
+  Warnings cover days 1-3 (today and the next two days). Heavy rain means at least 50 mm in one day, extreme heat means an apparent (feels-like) temperature of at least 41 C, strong wind means gusts of at least 60 km/h. The warnings column lists the active warnings or 'none'; for one warning type, use its flag_* column.
+  Days 4-7 are an outlook with the same thresholds but less certainty, in the outlook column and the *_4_7_* columns. Always call it an outlook, never a warning. The outlook column can list several hazards, so for one hazard use the matching "Days 4-7 ... outlook" filter (heavy rain, extreme heat or strong wind).
+  dim_town holds 192 main towns (national, department and province capitals and places of 30,000 people or more). For town-level forecast questions use the "Town to its grid-cell forecast" join; several towns can share one cell.
+  advisories are LLM-written preventive messages per town, language (es, en) and user type (citizen, farmer, municipality). Apply the "Approved advisories" filter to every advisory question: only those rows may be shown or published. Quote advisory_text exactly as stored; do not reformat its numbers.
+  enso_phase and enso_anomaly (ONI) are seasonal context, identical for all cells; never say ENSO causes a specific forecast.
+  Units: mm, C, km/h. Round values you compute or aggregate to 1 decimal.
+joins:
+  - title: Town to its grid-cell forecast  # many to one
+    on: dim_town.cell_id = location_weather_summary.cell_id
+    use: Any town-level question about warnings, outlook or forecast values; several towns can share a cell.
+  - title: Advisory to its town  # many to one
+    on: advisories.town_id = dim_town.town_id
+    use: Advisory questions that need town attributes (population, coordinates).
+filters:
+  Approved advisories (default for any advisory question): advisories.numbers_ok = true
+  Days 4-7 heavy rain outlook: location_weather_summary.outlook LIKE '%heavy rain%'
+  Days 4-7 extreme heat outlook: location_weather_summary.outlook LIKE '%extreme heat%'
+  Days 4-7 strong wind outlook: location_weather_summary.outlook LIKE '%strong wind%'
+sql_examples:
+  Which towns have an active warning in the next 3 days?: |-
+    SELECT t.country, t.town, s.warnings, s.rain_3d_max_mm, s.heat_3d_max_c, s.gust_3d_max_kmh
+    FROM silver.dim_town t JOIN gold.location_weather_summary s ON s.cell_id = t.cell_id
+    WHERE s.warnings <> 'none' ORDER BY t.country, t.town
+  How many grid cells per country have each warning type?: |-
+    SELECT country, count(*) AS cells, count_if(flag_heavy_rain) AS heavy_rain,
+      count_if(flag_extreme_heat) AS extreme_heat, count_if(flag_strong_wind) AS strong_wind
+    FROM gold.location_weather_summary GROUP BY country ORDER BY country
+  Which grid cells have a days 4-7 strong wind outlook?: |-
+    -- outlook can list several hazards: match the hazard, never compare the whole value
+    SELECT country, cell_id, lat, lon, gust_4_7_max_kmh, outlook FROM gold.location_weather_summary
+    WHERE outlook LIKE '%strong wind%' ORDER BY country, gust_4_7_max_kmh DESC
+sample_questions:
+  - Which towns have an active warning in the next 3 days?
+  - How many grid cells per country have each warning type?
+  - Where does the days 4-7 outlook flag heavy rain?
+  - Show the approved Spanish advisory for farmers in Puntarenas
+benchmarks:  # 7/7 passed (agent mode, 2026-11-29)
+  - q: List the towns under a warning for days 1-3 and the type of warning
+    sql: SELECT t.country, t.town, s.warnings FROM silver.dim_town t JOIN gold.location_weather_summary s ON s.cell_id = t.cell_id WHERE s.warnings <> 'none'
+  - q: For each country, how many grid cells have heavy rain, extreme heat and strong wind warnings?
+    sql: SELECT country, count_if(flag_heavy_rain), count_if(flag_extreme_heat), count_if(flag_strong_wind) FROM gold.location_weather_summary GROUP BY country
+  - q: Where does the days 4-7 outlook flag heavy rain?
+    sql: SELECT country, lat, lon, rain_4_7_max_mm FROM gold.location_weather_summary WHERE outlook LIKE '%heavy rain%'
+    note: Must describe days 4-7 as an outlook, not as a warning.
+  - q: Show the approved Spanish advisory for farmers in Puntarenas
+    sql: SELECT town, advisory_text FROM gold.advisories WHERE town = 'Puntarenas' AND language = 'es' AND user_type = 'farmer' AND numbers_ok = true
+  - q: What are all the advisories for the cities in Costa Rica?
+    sql: SELECT town, language, user_type, advisory_text FROM gold.advisories WHERE country = 'CRI' AND numbers_ok = true
+  - q: ¿Qué ciudades de Panamá tienen alerta de calor extremo en los próximos 3 días?
+    sql: SELECT t.town, s.heat_3d_max_c FROM silver.dim_town t JOIN gold.location_weather_summary s ON s.cell_id = t.cell_id WHERE t.country = 'PAN' AND s.flag_extreme_heat
+    note: The question is in Spanish; the answer should be in Spanish.
+  - q: Which grid cells in El Salvador have a strong wind warning?
+    sql: SELECT cell_id, gust_3d_max_kmh FROM gold.location_weather_summary WHERE country = 'SLV' AND flag_strong_wind
