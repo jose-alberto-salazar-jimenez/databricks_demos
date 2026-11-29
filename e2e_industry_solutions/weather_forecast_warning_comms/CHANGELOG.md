@@ -5,6 +5,8 @@ under `[Unreleased]`; its last commit moves them to the new version. Full histor
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-11-29
+
 ### Added
 
 * Genie agent over gold and `dim_town`: instructions, joins, filters, 3 example SQLs, 4 sample
