@@ -50,8 +50,8 @@ Project `wfwc-dev` (endpoint 0.5-2 CU, scales to zero). Snapshot synced tables, 
 * Job tasks `sync_summary` / `sync_advisories` after `medallion`: run 579620707769004 moved both
   tables from run_date 2026-11-27 to 2026-11-29; the Postgres table id was unchanged, so grants survive.
 * App service principal owns schema `app`; SELECT on both synced tables, no INSERT (granted by hand).
-* App `wfwc-app-dev` RUNNING: country -> town -> language -> persona, days 1-3 warnings, days 4-7
-  outlook, 13-day chart, advisory (only `numbers_ok`), feedback; OAuth per connection, bound SQL parameters.
+* App `wfwc-app-dev` RUNNING: language, mode, country map, town, persona; days 1-3 flag + counters,
+  days 4-7 outlook, advisory (only `numbers_ok`), feedback; OAuth per connection, bound SQL parameters.
 * Feedback sent from the UI landed in `app.citizen_feedback`: id 1, Limon (CRI), run_date
   2026-11-27, "As forecast", rating 5, es, citizen.
 

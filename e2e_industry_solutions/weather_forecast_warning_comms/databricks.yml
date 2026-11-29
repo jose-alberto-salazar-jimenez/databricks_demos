@@ -1,8 +1,4 @@
-# Declarative Automation Bundle: weather_forecast_warning_comms
-# Public weather / ENSO / extreme-event data -> Lakeflow (bronze / silver / gold)
-# -> risk flags + LLM advisories -> Lakebase -> Databricks App (+ Genie Agent).
-# Catalog and medallion schemas are platform prerequisites (created once, outside the
-# bundle); the bundle owns everything inside them.
+# Declarative Automation Bundle. Catalogs and medallion schemas are created once outside the bundle.
 bundle:
   name: weather_forecast_warning_comms
 
@@ -23,10 +19,10 @@ variables:
     description: Business-ready tables served to Lakebase, Genie and the app
     default: gold
   refresh_cron:
-    description: Quartz cron for the daily refresh job (paused automatically in dev)
+    description: Quartz cron for the daily refresh job
     default: "0 0 5 * * ?" # 05:00 daily
   refresh_pause_status:
-    description: PAUSED or UNPAUSED (dev mode pauses schedules automatically)
+    description: PAUSED or UNPAUSED
     default: UNPAUSED
   refresh_timezone:
     description: Timezone of the daily schedule and of run_date (UTC-6, no DST; Panama is UTC-5)
@@ -40,20 +36,17 @@ variables:
 
 targets:
   dev:
-    # Personal deployment: jobs/pipelines prefixed with [dev <user>], schedules paused.
-    # dev and prod share one workspace but use separate catalogs, so tables, volumes and
-    # pipelines never collide (development mode does not rename tables or volumes).
+    # Jobs/pipelines prefixed [dev <user>]; own catalog, as development mode does not rename tables.
     mode: development
     default: true
     workspace:
       host: https://dbc-9ce31297-2bf5.cloud.databricks.com
     variables:
       catalog: weather_forecast_warnings_comms_dev
-      refresh_pause_status: PAUSED # dev runs on demand (the default UNPAUSED ran dev daily)
+      refresh_pause_status: PAUSED # dev runs on demand
 
   prod:
-    # Shared deployment. Today deployed by the owner; to be moved to a GitHub Actions
-    # service principal (see CHANGELOG / ARCHITECTURE section 7).
+    # Deployed by the owner today; a service principal later (ARCHITECTURE section 5).
     mode: production
     workspace:
       host: https://dbc-9ce31297-2bf5.cloud.databricks.com

@@ -4,45 +4,18 @@ Location-aware, multilingual early-warning communications for weather, extreme e
 ENSO, built end to end on Databricks for civil protection agencies in Central America
 (Guatemala, Belize, El Salvador, Honduras, Nicaragua, Costa Rica, Panama).
 
-Version: see [CHANGELOG.md](CHANGELOG.md) | Status: proof of concept ([PLAN.md](PLAN.md)); pipeline, LLM advisories, Lakebase, app and Genie running in dev
+Status: proof of concept, all six FE Bar stages running in dev. Problem, scope and roadmap:
+[PLAN.md](PLAN.md); design: [ARCHITECTURE.md](ARCHITECTURE.md), [DECISIONS.md](DECISIONS.md);
+results: [evidence/evidence.md](evidence/evidence.md); versions: [CHANGELOG.md](CHANGELOG.md).
 
-## The problem
+A citizen, farmer or municipal officer picks a country (map) and town and sees, in Spanish or
+English: the days 1-3 advisory type (flag: warning or not), min/max temperature and rain, the
+days 4-7 outlook and an LLM advisory for their persona; then reports what they experienced
+(stored in Lakebase). Analysts query the gold tables through a Genie agent.
 
-Civil protection agencies publish generic, one-language bulletins that many people ignore,
-and they get no signal back on whether the forecast matched what people lived through.
-Seasonal ENSO risk (El Nino / La Nina) is rarely translated into local, practical action.
-
-## What the solution does
-
-A citizen, farmer or municipal officer picks a country and town (shown on a map) and gets:
-
-* Yesterday, today and the next 11 days (rain, temperature, wind); the past 11 days build up from daily runs.
-* Heavy-rain, heat and wind warnings for days 1-3 and an outlook for days 4-7 (rule-based), plus
-  the current ENSO phase.
-* A preventive advisory written for their user type and language (LLM).
-* A form to report what they experienced and rate the forecast, stored in Lakebase (later:
-  forecast skill metrics and a trained risk model; see PLAN.md section 7).
-
-Agency analysts ask questions in natural language through a Genie Agent over the gold tables.
-
-## Databricks capabilities used
-
-Lakeflow Jobs + Spark Declarative Pipelines, Unity Catalog, `ai_query` on `system.ai` models,
-Lakebase, Genie Agent, Databricks Apps (Dash), Declarative Automation Bundles + GitHub; what each
-does: PLAN.md section 3.
-
-## Data (public or synthetic only)
-
-Open-Meteo, NOAA CPC ONI, GDACS, GeoNames, Natural Earth, demo feedback. No customer data or credentials.
-
-## Documentation
-
-| Document | Contents |
-| --- | --- |
-| [ARCHITECTURE.md](ARCHITECTURE.md) | System and codebase structure, data flow, diagrams |
-| [PLAN.md](PLAN.md) | Build plan, phases, scope |
-| [DECISIONS.md](DECISIONS.md) | Design decisions, alternatives and trade-offs |
-| [CHANGELOG.md](CHANGELOG.md) | Versioned log of changes |
+Stack: Lakeflow Jobs + Spark Declarative Pipelines, Unity Catalog, `ai_query` on `system.ai`,
+Lakebase, Genie, Databricks Apps (Dash), Declarative Automation Bundles. Data: Open-Meteo, NOAA
+CPC ONI, GDACS, GeoNames, Natural Earth (public); no customer data or credentials.
 
 ## Repository layout
 

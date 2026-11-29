@@ -10,10 +10,15 @@ body{margin:0}
   width:110px;height:26px;background:#111;border-radius:14px;z-index:2}
 .screen{margin-top:40px;height:calc(100% - 40px);overflow-y:auto;padding:4px 14px 20px;box-sizing:border-box;scrollbar-width:none}
 .screen::-webkit-scrollbar{display:none}
-.bar{display:flex;justify-content:space-between;align-items:center;gap:8px}
-.bar h3{font-size:16px;margin:0}
+.screen h3{font-size:17px;margin:2px 0 10px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:start}
+hr{border:0;border-top:1px solid var(--line);margin:8px 0 12px}
 .theme label,.rating label{margin-right:8px;font-size:13px}
-.filters{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
+.field{margin-bottom:8px}
+.counters{display:grid;grid-template-columns:1.5fr 1fr 1fr 1fr;gap:6px;margin:6px 0}
+.counter{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 4px;text-align:center}
+.counter small{display:block;font-size:10px;color:var(--muted)}
+.counter b{font-size:13px}.counter.warn b{color:#f28c28}.counter.calm b{color:#1f6feb}
 .field label{display:block;font-size:12px;font-weight:600;color:var(--muted);margin-bottom:2px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin:10px 0}
 .card h4{margin:0 0 6px;font-size:14px}

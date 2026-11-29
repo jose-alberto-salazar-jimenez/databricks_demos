@@ -2,14 +2,9 @@
 # DBTITLE 1,About
 # MAGIC %md
 # MAGIC # Ingest sources -> landing volume (bronze input)
-# MAGIC Daily task of the `daily_refresh` job. Lands raw files, one folder per source and `run_date`:
-# MAGIC reference data if missing (Natural Earth boundaries and lakes, land grid `reference/grid_cells_v3/`,
-# MAGIC GeoNames), then daily NOAA ONI, GDACS (last 30 days) and Open-Meteo (10 daily vars, yesterday +
-# MAGIC today + 11 days, 1 call/point). Folders, free-tier limits and the `daily_call_budget` guard:
-# MAGIC ARCHITECTURE.md sections 4 and 8. Landed batches for a `run_date` are skipped, so runs resume.
-# MAGIC Code lives next to this notebook: `ingest_lib.py` (Open-Meteo, rate limiter, writers),
-# MAGIC `context_lib.py` (grid, GeoNames, ENSO, GDACS), `source_registry.py` (sources, licenses, tags).
-# MAGIC Every JSONL row carries `data_source`, `source_model` and `request_mode` (here: `daily`).
+# MAGIC Task of `daily_refresh`: reference data if missing (grid, GeoNames), then NOAA ONI, GDACS and
+# MAGIC Open-Meteo per `run_date`; landed batches are skipped, so runs resume. Modules: `ingest_lib.py`,
+# MAGIC `context_lib.py`, `source_registry.py`. Limits and budget: ARCHITECTURE.md section 6.
 
 # COMMAND ----------
 

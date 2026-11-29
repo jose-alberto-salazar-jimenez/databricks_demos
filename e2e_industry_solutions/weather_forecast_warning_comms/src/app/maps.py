@@ -1,32 +1,44 @@
-"""App figures. Map: towns as dots, the selected town as a flag with its name (orange = days 1-3
-warning, blue = none; Plotly's built-in outlines, no token). Chart: 13 days. Both follow the theme."""
+"""App texts per language (the UI shows only the selected one) and the country map: towns as dots,
+the selected town as a flag (orange = days 1-3 warning, blue = none; built-in outlines, no token)."""
 import plotly.graph_objects as go
 
 WARN, CALM = "#f28c28", "#1f6feb"
 THEMES = {"light": ("#f2f4f7", "#dbe7f3", "#9aa7b4"), "dark": ("#1c232d", "#0d1117", "#55606b")}
 
 
-def styled(fig, theme):
-    """Light/dark template, transparent so the card shows through."""
-    return fig.update_layout(template="plotly_dark" if theme == "dark" else "plotly_white",
-                             paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
-                             margin={"t": 40, "l": 30, "r": 30, "b": 30}, xaxis={"tickformat": "%d %b"},
-                             legend={"orientation": "h", "x": 0, "y": 1.02, "yanchor": "bottom"})
+NAMES = {"GTM": "Guatemala", "BLZ": "Belize", "SLV": "El Salvador", "HND": "Honduras", "NIC": "Nicaragua",
+         "CRI": "Costa Rica", "PAN": "Panama"}
+T = {"es": dict(title="Avisos meteorológicos", lang="Idioma", mode="Modo", modes=["Claro", "Oscuro"],
+                country="País", town="Ciudad / pueblo", user="Perfil", users=["Residente", "Agricultor", "Municipio"],
+                pick="Seleccione un país y una ciudad.", none="Aún no hay aviso para esta selección.",
+                type="Aviso días 1-3", warn="Alerta", calm="Sin alerta", tmin="Mín. 3 días", tmax="Máx. 3 días",
+                rain="Lluvia máx./día", outlook="Perspectiva días 4-7", nothing="nada notable",
+                withheld="Aviso retenido: no pasó el control de cifras.", fb="¿Cómo estuvo el clima donde usted está?",
+                observed=["Como se pronosticó", "Más lluvia", "Menos lluvia", "Más calor", "Más frío", "Más viento"],
+                comment="Comentario (opcional)", send="Enviar", thanks="Gracias, comentario guardado.",
+                first="Elija una ciudad primero.", names={"BLZ": "Belice", "PAN": "Panamá"},
+                hazards={"heavy rain": "lluvia intensa", "extreme heat": "calor extremo", "strong wind": "viento fuerte"}),
+     "en": dict(title="Weather advisories", lang="Language", mode="Display mode", modes=["Light", "Dark"],
+                country="Country", town="City / town", user="Persona", users=["Resident", "Farmer", "Municipality"],
+                pick="Select a country and a town.", none="No advisory for this selection yet.",
+                type="Advisory days 1-3", warn="Warning", calm="No warning", tmin="Min, 3 days", tmax="Max, 3 days",
+                rain="Max rain/day", outlook="Outlook days 4-7", nothing="nothing notable",
+                withheld="Advisory withheld: it failed the numbers check.", fb="How was the weather where you are?",
+                observed=["As forecast", "More rain", "Less rain", "Hotter", "Colder", "Windier"],
+                comment="Comment (optional)", send="Send feedback", thanks="Thank you, feedback saved.",
+                first="Pick a town first.", names={}, hazards={})}
+
+
+def hazards(text, lang):
+    """'heavy rain, strong wind' in the selected language."""
+    return ", ".join(T[lang]["hazards"].get(h, h) for h in text.split(", "))
 
 
 def blank(theme):
-    return styled(go.Figure(), theme).update_xaxes(visible=False).update_yaxes(visible=False)
-
-
-def day_chart(days, theme):
-    """days: date, tmax, tmin, rain_mm per day (gold daily_series)."""
-    x = [d["date"] for d in days]
-    fig = go.Figure([
-        go.Bar(x=x, y=[d["rain_mm"] for d in days], name="Rain mm", yaxis="y2", opacity=0.4),
-        go.Scatter(x=x, y=[d["tmax"] for d in days], name="Max C"),
-        go.Scatter(x=x, y=[d["tmin"] for d in days], name="Min C")])
-    fig.update_layout(yaxis={"title": "C"}, yaxis2={"title": "mm", "overlaying": "y", "side": "right"})
-    return styled(fig, theme)
+    """Empty map area in the theme colours (before a country is chosen)."""
+    return go.Figure().update_layout(template="plotly_dark" if theme == "dark" else "plotly_white",
+                                     paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
+                                     xaxis_visible=False, yaxis_visible=False)
 
 
 def town_map(points, country, town_id, theme):
