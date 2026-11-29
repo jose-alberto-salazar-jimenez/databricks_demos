@@ -8,8 +8,8 @@ Log of design decisions (owner: Jose Alberto Salazar Jimenez). See PLAN.md for t
 | 2 | Region: Central America (GT, BZ, SV, HN, NI, CR, PA); was PE, EC, CO, PA, CR until 2026-11-29 | Single country; South America | Owner's choice: one connected region and the ENSO Dry Corridor; fits the quota at 10 km |
 | 3 | One refresh per day (batch) | Hourly / streaming | Enough for preventive advisories; keeps API use in free tier and cost low |
 | 4 | Grid 10 km everywhere (5,233 cells) + towns: capitals (PPLC/PPLA) and places >= 30,000 (192), nearest cell | 20 km for large countries; pop >= 100k or top 5 (missed Cartago, Heredia, Puntarenas); >= 20,000 (~269 towns) | 5,233 calls/day fits the free quota; capitals cover every province and department |
-| 5 | Dash (Plotly) + dash-leaflet app | Streamlit (rejected by owner), FastAPI + React | Python only, explicit callbacks, horizontal scaling on gunicorn, few files (scorer limit) |
-| 6 | LLM: databricks-qwen3-next-80b-a3b-instruct, fallback databricks-gpt-oss-20b | Frontier paid models | Open-weight, low cost at ~8k cells x languages x user types; good Spanish in smoke test |
+| 5 | Dash (Plotly) app | Streamlit (rejected by owner), FastAPI + React | Python only, explicit callbacks, few files (scorer limit) |
+| 6 | LLM: system.ai qwen3-next-80b-a3b-instruct, fallback gpt-oss-20b | Frontier paid models | Open-weight, low cost; good Spanish in smoke test |
 | 7 | Cached batch advisories in gold | On-demand generation per request | Cost and latency control; on-demand only for free-text Q&A |
 | 8 | Lakebase for app reads/writes | App querying a SQL warehouse | Low-latency reads and OLTP writes for feedback |
 | 9 | Citizen feedback as weak labels | Treat as ground truth | Noisy and biased; used for skill metrics and features, not sole labels |

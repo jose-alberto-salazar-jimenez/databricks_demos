@@ -4,7 +4,7 @@ import os
 
 import plotly.graph_objects as go
 import psycopg
-from dash import Dash, Input, Output, State, dcc, html
+from dash import Dash, Input, Output, State, dcc, html, no_update
 from databricks.sdk import WorkspaceClient
 from psycopg.rows import dict_row
 
@@ -56,7 +56,8 @@ def styled(fig, theme):
     """Chart colours follow the light/dark theme; transparent so the card shows through."""
     return fig.update_layout(template="plotly_dark" if theme == "dark" else "plotly_white",
                              paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
-                             margin={"t": 10, "l": 30, "r": 30, "b": 30}, legend={"orientation": "h"})
+                             margin={"t": 40, "l": 30, "r": 30, "b": 30}, xaxis={"tickformat": "%d %b"},
+                             legend={"orientation": "h", "x": 0, "y": 1.02, "yanchor": "bottom"})
 
 
 countries = sorted({t["country"] for t in TOWNS}, key=lambda c: COUNTRY_NAMES.get(c, c))
@@ -120,26 +121,27 @@ def show(town_id, lang, user, theme):
            f"(ONI {a['enso_anomaly']:+.2f})")
     x = [d["date"] for d in days]
     fig = go.Figure([
-        go.Bar(x=x, y=[d["rain_mm"] for d in days], name="Rain (mm)", yaxis="y2", opacity=0.4),
-        go.Scatter(x=x, y=[d["tmax"] for d in days], name="Max temp (C)"),
-        go.Scatter(x=x, y=[d["tmin"] for d in days], name="Min temp (C)")])
+        go.Bar(x=x, y=[d["rain_mm"] for d in days], name="Rain mm", yaxis="y2", opacity=0.4),
+        go.Scatter(x=x, y=[d["tmax"] for d in days], name="Max C"),
+        go.Scatter(x=x, y=[d["tmin"] for d in days], name="Min C")])
     fig.update_layout(yaxis={"title": "C"}, yaxis2={"title": "mm", "overlaying": "y", "side": "right"})
     return warn, text, ctx, styled(fig, theme)
 
 
-@app.callback(Output("sent", "children"), Input("send", "n_clicks"), State("town", "value"),
+@app.callback(Output("sent", "children"), Output("comment", "value"), Output("rating", "value"),
+              Output("observed", "value"), Input("send", "n_clicks"), State("town", "value"),
               State("lang", "value"), State("user", "value"), State("observed", "value"),
               State("rating", "value"), State("comment", "value"), prevent_initial_call=True)
 def send(_, town_id, lang, user, observed, rating, comment):
     t = BY_ID.get(town_id)
     if t is None:
-        return "Pick a town first."
+        return "Pick a town first.", no_update, no_update, no_update
     run = query(f"SELECT max(run_date) AS d FROM {ADVICE} WHERE town_id = %s", (town_id,))[0]["d"]
     with connect() as c:
         c.execute("""INSERT INTO app.citizen_feedback (town_id, town, cell_id, run_date, observed,
                      rating, comment, language, user_type) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)""",
                   (town_id, t["town"], t["cell_id"], run, observed, rating, (comment or "")[:500], lang, user))
-    return "Thank you, feedback saved. / Gracias, comentario guardado."
+    return "Thank you, feedback saved. / Gracias, comentario guardado.", "", 4, OBSERVED[0]  # clear the form
 
 
 if __name__ == "__main__":
