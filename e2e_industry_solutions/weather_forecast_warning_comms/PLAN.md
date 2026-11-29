@@ -1,20 +1,15 @@
 # Weather Forecast Warning Comms - PoC Plan
 
-Proof of concept of what a civil protection agency would buy: weather forecasts, extreme events
-and ENSO turned into location-specific, multilingual, preventive advisories, with citizen
-feedback. Every FE Bar stage is built end to end at its smallest working size; the full product
-is the roadmap (section 7). Public data only, no secrets, evidence readable as text.
-
-Status: phases 1-5 built in dev (all six FE Bar stages); results in evidence/evidence.md.
+Forecasts, extreme events and ENSO turned into local, multilingual, preventive advisories with
+citizen feedback; every FE Bar stage at its smallest working size (roadmap: section 7). Public
+data only. Status: phases 1-5 built in dev; results in evidence/evidence.md.
 
 ## 1. Customer problem (industry framing)
 
 * Industry: Public sector - national meteorological / civil protection agencies.
-* Customer persona: a civil protection agency (e.g. Costa Rica CNE, Guatemala CONRED,
-  Panama SINAPROC) that must warn citizens and farmers before floods, landslides,
-  heatwaves and droughts, and today sends generic, one-language bulletins.
-* Pain: generic warnings are ignored; no feedback on whether forecasts matched what people
-  experienced; ENSO-driven seasonal risk is not translated into local action.
+* Persona: a civil protection agency (e.g. CNE Costa Rica, CONRED Guatemala) that must warn
+  people before floods, landslides, heat and drought, today with generic one-language bulletins.
+* Pain: generic warnings are ignored; no feedback on forecast accuracy; ENSO risk not made local.
 * KPIs: warning lead time, % users served in their language/user type, citizen-reported
   forecast accuracy, feedback volume per event.
 * User types: citizens, farmers, municipalities.

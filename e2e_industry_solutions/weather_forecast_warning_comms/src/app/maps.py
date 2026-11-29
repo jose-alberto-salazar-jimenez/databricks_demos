@@ -46,14 +46,18 @@ def town_map(points, country, town_id, theme):
     land, ocean, line = THEMES.get(theme, THEMES["light"])
     color = [WARN if p["warnings"] != "none" else CALM for p in points]
     sel = [(p, c) for p, c in zip(points, color) if p["town_id"] == town_id]
+    lons = [p["lon"] for p in points]  # label towards the map centre so it stays inside the frame
+    x = (sel[0][0]["lon"] - min(lons)) / ((max(lons) - min(lons)) or 1) if sel else 0.5
+    side = "top right" if x < 0.35 else "top left" if x > 0.65 else "top center"
     fig = go.Figure([
         go.Choropleth(locations=[country], z=[1], showscale=False, hoverinfo="skip",
                       colorscale=[[0, line], [1, line]], marker={"opacity": 0.3}),
         go.Scattergeo(lat=[p["lat"] for p in points], lon=[p["lon"] for p in points], mode="markers",
-                      marker={"size": 6, "color": color}, text=[p["town"] for p in points], hoverinfo="text"),
+                      marker={"size": 6, "color": color, "opacity": 0.45}, text=[p["town"] for p in points], hoverinfo="text"),
         go.Scattergeo(lat=[p["lat"] for p, _ in sel], lon=[p["lon"] for p, _ in sel], mode="markers+text",
-                      marker={"size": 12, "color": [c for _, c in sel]}, text=[f"<b>⚑ {p['town']}</b>" for p, _ in sel],
-                      textposition="top right", textfont={"size": 15, "color": [c for _, c in sel]}, hoverinfo="skip")])
+                      marker={"size": 12, "color": [c for _, c in sel], "line": {"width": 2, "color": "#fff"}},
+                      text=[f"<b>⚑ {p['town']}</b>" for p, _ in sel], textposition=side,
+                      textfont={"size": 12, "color": [c for _, c in sel]}, hoverinfo="skip")])
     fig.update_geos(fitbounds="locations", resolution=50, showcountries=True, countrycolor=line,
                     showland=True, landcolor=land, showocean=True, oceancolor=ocean, showlakes=False,
                     bgcolor="rgba(0,0,0,0)", projection_type="mercator")
