@@ -1,79 +1,48 @@
-# Weather Forecast Warning Comms - PoC Plan
+# Weather Forecast Warning Comms - Plan
 
 Forecasts, extreme events and ENSO turned into local, multilingual, preventive advisories with
-citizen feedback; every FE Bar stage at its smallest working size (roadmap: section 7). Public
-data only. Status: phases 1-5 built in dev; results in evidence/evidence.md.
+citizen feedback: a proof of concept on Databricks with public data only.
 
-## 1. Customer problem (industry framing)
+## 1. Customer problem
 
-* Industry: Public sector - national meteorological / civil protection agencies.
-* Persona: a civil protection agency (e.g. CNE Costa Rica, CONRED Guatemala) that must warn
-  people before floods, landslides, heat and drought, today with generic one-language bulletins.
-* Pain: generic warnings are ignored; no feedback on forecast accuracy; ENSO risk not made local.
-* KPIs: warning lead time, % users served in their language/user type, citizen-reported
-  forecast accuracy, feedback volume per event.
-* User types: citizens, farmers, municipalities.
+* Who: national meteorological and civil protection agencies (e.g. CNE Costa Rica, CONRED
+  Guatemala) that must warn people before floods, landslides, heat and drought.
+* Pain: generic one-language bulletins are ignored; no feedback on forecast accuracy; ENSO risk
+  is not made local.
+* Users: citizens, farmers, municipalities. KPIs: warning lead time, share of users served in
+  their language and persona, citizen-reported accuracy, feedback per event.
 
 ## 2. Pilot region
 
-Central America: Guatemala, Belize, El Salvador, Honduras, Nicaragua, Costa Rica, Panama.
-El Nino brings drought to the Pacific-side Dry Corridor (GT, SV, HN, NI) and rain to parts of
-the Caribbean side; hurricanes and floods hit both coasts.
-Languages: Spanish, English (extensible).
+Guatemala, Belize, El Salvador, Honduras, Nicaragua, Costa Rica, Panama: El Nino dries the
+Pacific-side Dry Corridor and wets parts of the Caribbean side. 5,233 land cells at 10 km,
+192 towns (capitals and places of 30,000+), Spanish and English.
 
-Coverage (decided): land grid + towns.
-* Grid: 10 km, land only, lakes excluded: 5,233 cells (measured; DECISIONS.md #4 and #11).
-* Towns: 192 GeoNames places (CC-BY): national/department/province capitals and towns >= 30,000,
-  each mapped to its nearest grid cell.
-* Budget: 1 call/point within Open-Meteo's free tier (ARCHITECTURE.md section 6).
+## 3. Scope by Databricks capability
 
-## 3. PoC scope by FE Bar stage
-
-| Stage | PoC deliverable | Status |
-| --- | --- | --- |
-| Lakeflow | `daily_refresh` job: landing notebook (Open-Meteo, NOAA ONI, GDACS, reference data) -> SDP pipeline bronze/silver/gold with expectations | Built, full grid |
-| Unity Catalog | Dev/prod catalogs, table comments, lineage; `domain`/`license` tags and a gold-only grant for the app service principal | Built |
-| GenAI | Rule-based risk flags in gold + `gold.advisories` from `ai_query` (2 languages x 3 user types) | Built |
-| Lakebase | Synced tables from the gold summary and advisories; `citizen_feedback` table written by the app | Built |
-| Genie Agent | Space over the gold tables for agency analysts, with instructions and sample questions | Built |
-| App | One-page Dash app: pick a town, see 13 days, risk flags, ENSO and the advisory; send feedback | Built |
-
-## 4. Risk flags and advisories (GenAI)
-
-* Flags per cell in `gold.location_weather_summary`: warnings for days 1-3 and an outlook for days
-  4-7 (less certain): heavy rain, heat, strong wind (rain >= 50 mm/day, apparent max >= 41 C, gusts >= 60 km/h; 35 C flagged most lowlands).
-* Advisories for the 192 main towns (`silver.dim_town`), flagged or not, in ES/EN for citizens,
-  farmers and municipalities; rebuilt once a day (DECISIONS #7). Flagged cells without a town: roadmap.
-* Model: `system.ai.qwen3-next-80b-a3b-instruct`, fallback `system.ai.gpt-oss-20b` (DECISIONS #6).
-* Guardrails: values from gold only; no invented numbers or causes. `numbers_ok` flags any other
-  number; the app shows only passing rows.
-
-## 5. App, Lakebase and Genie
-
-* The app reads Lakebase only and writes feedback (town, date, observed condition, rating 1-5,
-  comment) as its service principal with OAuth.
-* Genie (analysts, separate from the app): config and benchmarks in `src/genie_space.yml`.
-
-## 6. Evidence
-
-One file, `evidence/evidence.md`: run summaries, advisory review, Lakebase round trip, Genie benchmarks.
-
-## 7. Out of scope for the PoC (roadmap)
-
-| Item | Why deferred |
+| Capability | Deliverable |
 | --- | --- |
-| Trained 72h risk model + serving endpoint | Needs labelled history: ERA5 backfill (commit 7a9aad3) and citizen feedback |
-| Feedback sync to bronze, forecast skill metrics | Needs feedback volume; the PoC shows the write path |
-| User profiles, map tiles and picker, SMS | UX scale-out; country map + town search cover the demo |
-| Prod deployment by a service principal | Demo runs in one workspace (DECISIONS #14) |
+| Lakeflow | `daily_refresh` job: landing notebook -> SDP bronze/silver/gold with expectations -> Lakebase sync |
+| Unity Catalog | Catalog per environment, comments, lineage, `domain`/`license` tags, gold-only grant for the app |
+| GenAI | Rule-based flags in gold + `ai_query` advisories (2 languages x 3 personas), numbers guardrail |
+| Lakebase | Synced summary and advisories; `citizen_feedback` written by the app |
+| Genie Agent | Analyst space over gold: instructions, joins, filters, benchmarks (`src/genie_space.yml`) |
+| App | Phone-style Dash app: country map, days 1-3 flag and counters, days 4-7 outlook, advisory, feedback |
 
-## 8. Phases
+## 4. Warnings and advisories
 
-Done: 1 foundation, 2 ingestion + medallion, 3 flags + advisories, 4 Lakebase + app (feedback
-round trip), 5 Genie + governance. Open: 6 evidence, deck, push within the scorer limits.
+* Per cell: days 1-3 warnings and a less certain days 4-7 outlook for rain >= 50 mm/day, apparent
+  temperature >= 41 C and gusts >= 60 km/h.
+* Per town, language and persona, daily: an LLM advisory from gold values only; `numbers_ok`
+  rejects any other number and the app shows only passing rows.
 
-## 9. Open items
+## 5. Roadmap
 
-* Confirm Open-Meteo free-tier terms (non-commercial) fit the demo use.
+| Item | Why not in the PoC |
+| --- | --- |
+| Trained 72h risk model + serving | Needs labelled history (reanalysis backfill, feedback) |
+| Feedback to bronze, forecast skill metrics | Needs feedback volume; the write path exists |
+| User profiles, map tiles, SMS channels | UX scale-out |
+| Prod in its own workspace, deployed by a service principal | The demo runs in one workspace |
 
-Decisions and trade-offs: DECISIONS.md. Architecture and data model: ARCHITECTURE.md.
+Results: evidence/evidence.md. Design: ARCHITECTURE.md, DECISIONS.md.

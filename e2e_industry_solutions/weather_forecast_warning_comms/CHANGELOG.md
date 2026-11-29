@@ -5,6 +5,10 @@ under `[Unreleased]`; its last commit moves them to the new version. Full histor
 
 ## [Unreleased]
 
+### Changed
+
+* PLAN, DECISIONS, README and CHANGELOG condensed for customer demos (history in git log).
+
 ## [1.6.0] - 2026-11-29
 
 ### Added
@@ -29,21 +33,7 @@ under `[Unreleased]`; its last commit moves them to the new version. Full histor
   each cell's newest ingest; dev schedule paused.
 * Fixed: a GDACS outage no longer fails the daily run (`gdacs_unavailable` marker).
 
-## [1.4.0] - 2026-11-28
+## [1.0.0] to [1.4.0] - 2026-11-11 to 2026-11-28
 
-* Risk flags in gold, `dim_town`, `gold.advisories` (`ai_query`, fallback model, `numbers_ok`);
-  PoC scope (DECISIONS #15); history backfills removed for size (last in commit 7a9aad3).
-
-## [1.3.0] - 2026-11-28
-
-* Medallion pipeline (bronze Auto Loader, silver, gold summary, expectations); new workspace; grid
-  v2 without lakes (8,060 -> 8,041 cells).
-
-## [1.2.0] / [1.2.1] - 2026-11-20
-
-* Ingestion notebook and `daily_refresh` job with retries, free-tier rate limiting, call budget,
-  resumable batches and source lineage; +/- 11-day horizon; dev catalog.
-
-## [1.1.0] - 2026-11-12 / [1.0.0] - 2026-11-11
-
-* Bundle skeleton, landing volume, catalogs and schemas, documentation, first decisions.
+* Bundle, catalogs and landing volume; ingestion job (rate limits, call budget, resumable batches,
+  lineage); medallion pipeline with expectations; risk flags, `dim_town` and `ai_query` advisories.
