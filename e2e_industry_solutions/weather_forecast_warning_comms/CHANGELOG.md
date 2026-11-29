@@ -5,6 +5,8 @@ under `[Unreleased]`; its last commit moves them to the new version. Full histor
 
 ## [Unreleased]
 
+## [1.6.1] - 2026-11-29
+
 ### Changed
 
 * PLAN, DECISIONS, README and CHANGELOG condensed for customer demos (history in git log).
