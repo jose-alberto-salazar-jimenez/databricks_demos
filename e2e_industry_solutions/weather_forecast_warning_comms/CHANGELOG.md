@@ -1,96 +1,47 @@
 # Changelog
 
-All notable changes to this project are documented here.
-Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
-[Semantic Versioning](https://semver.org/) (MAJOR.MINOR.PATCH).
-
-How to use:
-
-* Every pull request adds its entries under `[Unreleased]` (Added, Changed, Fixed, Removed).
-* The last commit of the same PR moves them under the new version with the expected merge date
-  (no separate changelog PRs): MAJOR for breaking changes (e.g. table or API contract), MINOR for
-  new features, PATCH for fixes and configuration.
+Keep a Changelog + SemVer (MAJOR: breaking, MINOR: features, PATCH: fixes). Each PR adds entries
+under `[Unreleased]`; its last commit moves them to the new version. Full history: git log.
 
 ## [Unreleased]
 
-## [1.5.0] - 2026-11-29
-
 ### Added
 
-* Lakebase (`resources/citizen_app.app.yml`, bundle Beta): project, branch, endpoint and snapshot
-  synced tables for the gold summary and advisories; `daily_series` column for the app chart.
-* Citizen app (`src/app/`, Dash): country -> town -> language -> persona filters, warnings and
-  outlook, 13-day chart, advisory (only `numbers_ok`), feedback to `app.citizen_feedback` in Lakebase.
-* `daily_refresh`: `sync_summary` and `sync_advisories` tasks after `medallion`.
-* 7-day advisories: warnings for days 1-3, outlook for days 4-7 (`outlook` and `*_4_7_*` columns in
-  gold, same thresholds); the numbers check covers both windows.
+* Genie agent over gold and `dim_town`: instructions, joins, filters, 3 example SQLs, 4 sample
+  questions, 7 benchmarks (7/7); config exported to `src/genie_space.yml`.
+* `src/governance.sql`: `domain`/`license` tags, gold-only grant for the app service principal.
+* App redesign: country map with flagged towns, counters instead of the chart, UI in the chosen
+  language only (`maps.py`); light/dark, phone layout (`assets/style.css`).
 
 ### Changed
 
-* Region: Central America (GT, BZ, SV, HN, NI, CR, PA) at 10 km, grid v3 = 5,233 cells (CR/PA
-  cell ids unchanged). Towns: capitals (PPLC/PPLA) and places >= 30,000, one per name: 192.
-* `run_date` defaults to the local day in `refresh_timezone` (now `America/Costa_Rica`), matching
-  Open-Meteo's local days; gold uses each cell's newest ingest instead of the highest run_date.
-* Dev target: `refresh_pause_status: PAUSED`, so dev no longer runs daily on its own.
-* `evidence/phase4_lakebase_app.md`; changelog 1.3.0 summarized (size limits).
+* Evidence merged into `evidence/evidence.md`; ARCHITECTURE.md and CHANGELOG.md compressed (size limits).
 
-### Fixed
+## [1.5.0] - 2026-11-29
 
-* A GDACS outage no longer fails the daily run: the country gets a `gdacs_unavailable` marker.
+* Added: Lakebase project and snapshot synced tables (summary, advisories), `sync_*` job tasks;
+  Dash citizen app (country -> town -> language -> persona, chart, advisory, feedback to Lakebase);
+  7-day advisories (days 1-3 warnings, days 4-7 outlook; numbers check covers both).
+* Changed: region Central America at 10 km (grid v3, 5,233 cells; CR/PA ids unchanged); towns =
+  capitals + places >= 30,000 (192); `run_date` = local day in `refresh_timezone`; gold takes
+  each cell's newest ingest; dev schedule paused.
+* Fixed: a GDACS outage no longer fails the daily run (`gdacs_unavailable` marker).
 
 ## [1.4.0] - 2026-11-28
 
-### Added
-
-* Risk flags in `gold.location_weather_summary` (next 3 days): heavy rain >= 50 mm/day, extreme
-  heat (apparent) >= 41 C, strong wind (gusts) >= 60 km/h, plus 3-day maxima and `warnings`.
-* `silver.dim_town`: 109 main towns (GeoNames) mapped to the nearest land cell.
-* `gold.advisories`: `ai_query` advisories per town, language (ES/EN) and user type, fallback model
-  on failure, `numbers_ok` guardrail column and `numbers_from_forecast` expectation.
-* `evidence/phase3_advisories.md` with counts, guardrail results and a reviewed sample.
-
-### Changed
-
-* LLM variables use Unity Catalog model service names (`system.ai.qwen3-next-80b-a3b-instruct`,
-  fallback `system.ai.gpt-oss-20b`) and are passed to the pipeline configuration.
-* PLAN.md rewritten as the PoC scope: every FE Bar stage at its smallest working size, GenAI
-  advisories on rule-based risk flags, deferred items with reasons (DECISIONS.md #15).
-* `ingest_sources` notebook in source format (`.py`, same cells; was `.ipynb`).
-* ARCHITECTURE.md and README.md describe the PoC as built (no model endpoint, risk scores,
-  feedback sync or column masks); evidence for phases 1-2 merged into one file.
-
-### Removed
-
-* History backfills (FE Bar size limits): `history_lib.py`, `backfill_sources`, `backfill.job.yml`,
-  the `backfill_*` variables and the ERA5 source entry; last version in commit 7a9aad3.
-* `evidence/phase3_pipeline.md`, merged into `evidence/phase1_2_foundation_ingestion.md`.
-
-Versions before 1.4.0 are summarized; full entries are in git history (e.g. commit 7a9aad3).
+* Risk flags in gold, `dim_town`, `gold.advisories` (`ai_query`, fallback model, `numbers_ok`);
+  PoC scope (DECISIONS #15); history backfills removed for size (last in commit 7a9aad3).
 
 ## [1.3.0] - 2026-11-28
 
-* Medallion pipeline (serverless SDP, `medallion` task in `daily_refresh`): bronze Auto Loader
-  tables; silver `dim_location`, `weather_forecast_daily`, `enso_phase_monthly`, `extreme_events`;
-  gold `location_weather_summary`; expectations on ids, dates, coordinates and ranges.
-* New workspace; land grid v2 without Natural Earth lakes (8,060 -> 8,041 cells); silver keeps the
-  latest ingest per cell and run_date; bronze SQL and evidence files merged (file limit).
-* Known issue, fixed in 1.5.0: a GDACS outage failed the whole daily run.
+* Medallion pipeline (bronze Auto Loader, silver, gold summary, expectations); new workspace; grid
+  v2 without lakes (8,060 -> 8,041 cells).
 
-## [1.2.1] - 2026-11-20
+## [1.2.0] / [1.2.1] - 2026-11-20
 
-* Optional daily schedule for the backfill job; the version bump is the last commit of each PR.
+* Ingestion notebook and `daily_refresh` job with retries, free-tier rate limiting, call budget,
+  resumable batches and source lineage; +/- 11-day horizon; dev catalog.
 
-## [1.2.0] - 2026-11-20
+## [1.1.0] - 2026-11-12 / [1.0.0] - 2026-11-11
 
-* Phase 2 ingestion: `ingest_sources` notebook and `daily_refresh` job landing Natural Earth, a
-  land grid, GeoNames, NOAA ONI, GDACS and Open-Meteo, with retries, free-tier rate limiting, a
-  daily call budget and resumable, atomically written batches; source lineage columns from
-  `source_registry.py`; +/- 11-day horizon; separate dev catalog; history backfills (removed 1.4.0).
-
-## [1.1.0] - 2026-11-12
-
-* Bundle skeleton (`databricks.yml`, dev/prod targets) and the managed landing volume.
-
-## [1.0.0] - 2026-11-11
-
-* Project folder, Unity Catalog catalog with bronze/silver/gold schemas, documentation, first decisions.
+* Bundle skeleton, landing volume, catalogs and schemas, documentation, first decisions.
