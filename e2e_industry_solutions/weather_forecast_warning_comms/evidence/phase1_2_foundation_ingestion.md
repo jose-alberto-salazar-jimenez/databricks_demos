@@ -49,20 +49,8 @@ lat -19..13, lon -92.5..-66. All other expectations: 0 warned, 0 dropped.
 
 ## Lake cells (grid v2)
 
-Peru's -10.4 C came from Lake Titicaca: cell `PER_20km_-16.02_-69.30` (3,809 m = lake level) had
-raw API highs of -8.7 to -11.7 C on all 13 days; 3 more cells within 0.4 deg did the same, while
-the other 9 there showed 14.8 to 18.7 C. A live call gives
-about -10 C with best_match, GFS and ICON and 16 C with ECMWF IFS: source values, likely the
-lake surface in those models. Fix: Natural Earth 10m lakes removed from the grid. All 5
-Titicaca outliers fall in a lake; 14 more water cells go (9 Titicaca, 5 Lago Gatun); the 3
-outliers outside lakes are mountains (4,480 / 3,268 / 3,071 m) and stay. Rebuild: 8,060 ->
-8,041 (PER 3,281, PAN 747); removed = preview set (19), 0 added, other ids unchanged; gold
-8,041 rows, 0 highs below 0 C.
-
-Merging the bronze SQL into one file kept table and flow names: the next update reprocessed
-nothing (all 8 tables kept their row counts).
-
-## Known issue
-
-One run failed while GDACS answered HTTP 400 and then timed out; a GDACS outage fails the whole
-daily run.
+Peru's -10.4 C came from Lake Titicaca cells (lake level, highs -8.7 to -11.7 C on all 13 days;
+about -10 C from best_match, GFS and ICON vs 16 C from ECMWF IFS: the models' lake surface).
+Fix: Natural Earth 10m lakes removed. Rebuild 8,060 -> 8,041 cells (19 water cells, other ids
+unchanged); gold had 0 highs below 0 C. Merging the bronze SQL kept table and flow names, so
+nothing was reprocessed. (Region since moved to Central America: grid v3, CHANGELOG 1.5.0.)

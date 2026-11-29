@@ -41,12 +41,10 @@ days; "24 hours/horas" allowed as daily rain).
 
 ## Reviewed sample: Piura (Peru), heavy rain, 116 mm, apparent 39 C, gusts 33 km/h
 
+All 6 texts (2 languages x 3 user types) were reviewed; two shown:
+
 * es/citizen: Se esperan lluvias intensas con hasta 116 mm, temperatura aparente de 39 °C y ráfagas de viento de hasta 33 km/h. Eviten caminar por zonas bajas o cerca de ríos, y aseguren techos y ventanas para evitar filtraciones. No dejen objetos al aire libre que puedan volverse proyectiles con el viento.
-* es/farmer: Riesgo por lluvia intensa hasta 116 mm y temperatura aparente de 39 °C. Proteja cultivos con coberturas y despeje canales de drenaje para evitar acumulaciones. Evite movilizar maquinaria en terrenos empapados por vientos hasta 33 km/h.
-* es/municipality: Riesgo principal por lluvia intensa, con máximos de 116 mm y temperatura aparente de 39 °C. Verifique el drenaje urbano y asegure estructuras temporales contra vientos hasta 33 km/h. Mantenga equipos de respuesta listos para evacuaciones por inundaciones repentinas.
-* en/citizen: Heavy rain is expected, with up to 116 mm in 24 hours and apparent temperatures reaching 39 C. Avoid walking or driving through flooded areas, and secure loose outdoor items that could become hazards in wind gusts up to 33 km/h. Stay informed through official channels.
 * en/farmer: Heavy rain is expected, with up to 116 mm and apparent temperatures reaching 39 C. Secure stored crops and livestock feed in elevated, waterproof areas. Reinforce drainage around fields and animal shelters to prevent flooding and mudslides from wind gusts up to 33 km/h.
-* en/municipality: Heavy rain poses the main risk, with up to 116 mm forecasted and apparent temperatures reaching 39 C. Ensure drainage systems are cleared of debris and verify emergency shelters are ready for potential flooding. Monitor wind gusts up to 33 km/h for loose debris and unstable structures.
 
 Review: numbers match the inputs in 6/6, actions fit each audience, no ENSO causal claim.
 Issues: 2/6 (both farmer texts) wrongly link wind to soaked ground or mudslides, and all 6

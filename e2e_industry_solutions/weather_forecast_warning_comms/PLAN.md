@@ -38,10 +38,10 @@ Coverage (decided): land grid + towns.
 | Stage | PoC deliverable | Status |
 | --- | --- | --- |
 | Lakeflow | `daily_refresh` job: landing notebook (Open-Meteo, NOAA ONI, GDACS, reference data) -> SDP pipeline bronze/silver/gold with expectations | Built, full grid |
-| Unity Catalog | Dev/prod catalogs, table comments, lineage; add `domain`/`pii` tags and a gold-only grant for the app service principal | Built; tags and grant to add |
+| Unity Catalog | Dev/prod catalogs, table comments, lineage; `domain`/`license` tags and a gold-only grant for the app service principal | Built |
 | GenAI | Rule-based risk flags in gold + `gold.advisories` from `ai_query` (2 languages x 3 user types) | Built |
 | Lakebase | Synced tables from the gold summary and advisories; `citizen_feedback` table written by the app | Built |
-| Genie Agent | Space over the gold tables for agency analysts, with instructions and sample questions | To build |
+| Genie Agent | Space over the gold tables for agency analysts, with instructions and sample questions | Built |
 | App | One-page Dash app: pick a town, see 13 days, risk flags, ENSO and the advisory; send feedback | Built |
 
 ## 4. Risk flags and advisories (GenAI)

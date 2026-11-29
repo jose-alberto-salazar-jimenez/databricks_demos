@@ -13,6 +13,12 @@ How to use:
 
 ## [Unreleased]
 
+### Added
+
+* Genie space over gold and `dim_town` (instructions, 2 example SQLs, 4 sample questions).
+* `src/governance.sql`: `domain`/`license` tags, gold-only grant for the app service principal.
+* `evidence/phase5_genie_governance.md`; changelog 1.4.0 and evidence summarized (size limits).
+
 ## [1.5.0] - 2026-11-29
 
 ### Added
@@ -38,34 +44,14 @@ How to use:
 
 * A GDACS outage no longer fails the daily run: the country gets a `gdacs_unavailable` marker.
 
+Versions before 1.5.0 are summarized; full entries are in git history (e.g. commit 7a9aad3).
+
 ## [1.4.0] - 2026-11-28
 
-### Added
-
-* Risk flags in `gold.location_weather_summary` (next 3 days): heavy rain >= 50 mm/day, extreme
-  heat (apparent) >= 41 C, strong wind (gusts) >= 60 km/h, plus 3-day maxima and `warnings`.
-* `silver.dim_town`: 109 main towns (GeoNames) mapped to the nearest land cell.
-* `gold.advisories`: `ai_query` advisories per town, language (ES/EN) and user type, fallback model
-  on failure, `numbers_ok` guardrail column and `numbers_from_forecast` expectation.
-* `evidence/phase3_advisories.md` with counts, guardrail results and a reviewed sample.
-
-### Changed
-
-* LLM variables use Unity Catalog model service names (`system.ai.qwen3-next-80b-a3b-instruct`,
-  fallback `system.ai.gpt-oss-20b`) and are passed to the pipeline configuration.
-* PLAN.md rewritten as the PoC scope: every FE Bar stage at its smallest working size, GenAI
-  advisories on rule-based risk flags, deferred items with reasons (DECISIONS.md #15).
-* `ingest_sources` notebook in source format (`.py`, same cells; was `.ipynb`).
-* ARCHITECTURE.md and README.md describe the PoC as built (no model endpoint, risk scores,
-  feedback sync or column masks); evidence for phases 1-2 merged into one file.
-
-### Removed
-
-* History backfills (FE Bar size limits): `history_lib.py`, `backfill_sources`, `backfill.job.yml`,
-  the `backfill_*` variables and the ERA5 source entry; last version in commit 7a9aad3.
-* `evidence/phase3_pipeline.md`, merged into `evidence/phase1_2_foundation_ingestion.md`.
-
-Versions before 1.4.0 are summarized; full entries are in git history (e.g. commit 7a9aad3).
+* Risk flags in gold (rain >= 50 mm/day, apparent heat >= 41 C, gusts >= 60 km/h), `dim_town`, and
+  `gold.advisories` (`ai_query`, `system.ai` models with fallback, `numbers_ok` guardrail).
+* PoC scope in PLAN.md (DECISIONS #15); `ingest_sources` in source format; history backfills
+  removed for size (last in commit 7a9aad3).
 
 ## [1.3.0] - 2026-11-28
 

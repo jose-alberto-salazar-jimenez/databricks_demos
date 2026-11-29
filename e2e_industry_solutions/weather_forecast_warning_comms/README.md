@@ -4,7 +4,7 @@ Location-aware, multilingual early-warning communications for weather, extreme e
 ENSO, built end to end on Databricks for civil protection agencies in Central America
 (Guatemala, Belize, El Salvador, Honduras, Nicaragua, Costa Rica, Panama).
 
-Version: see [CHANGELOG.md](CHANGELOG.md) | Status: proof of concept ([PLAN.md](PLAN.md)); pipeline, LLM advisories, Lakebase and app running in dev; Genie pending
+Version: see [CHANGELOG.md](CHANGELOG.md) | Status: proof of concept ([PLAN.md](PLAN.md)); pipeline, LLM advisories, Lakebase, app and Genie running in dev
 
 ## The problem
 
