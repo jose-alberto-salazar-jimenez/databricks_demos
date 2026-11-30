@@ -44,5 +44,7 @@ Pacific-side Dry Corridor and wets parts of the Caribbean side. 5,233 land cells
 | Feedback to bronze, forecast skill metrics | Needs feedback volume; the write path exists |
 | User profiles, map tiles, SMS channels | UX scale-out |
 | Prod in its own workspace, deployed by a service principal | The demo runs in one workspace |
+| Decide: Genie space as a bundle resource (`bundle generate genie-space`, bind dev and prod) | Definition is ~10.5k chars of JSON with 21 catalog literals: over the 9k/file limit; check per-target catalog substitution |
+| Decide: Lakebase table grants for the app in code (`src/governance.sql` section) | Bundles create roles (`postgres_roles`) but not table GRANTs; applied by hand per environment |
 
 Results: evidence/evidence.md. Design: ARCHITECTURE.md, DECISIONS.md.
