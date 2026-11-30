@@ -1,5 +1,5 @@
 -- Per-cell summary + ENSO + rule-based flags (PoC stand-in for an ML model): warnings days 1-3,
--- outlook days 4-7. Rain >= 50 mm/day, apparent max >= 41 C (NWS "danger"), gusts >= 60 km/h.
+-- outlook days 4-7. Rain >= 50 mm/day, apparent max >= 41 C (NWS "danger"), gusts >= 70 km/h.
 CREATE OR REFRESH MATERIALIZED VIEW ${gold_schema}.location_weather_summary
 COMMENT 'Per-cell summary: today + past avg + future outlook + 3-day risk flags + ENSO context'
 AS
@@ -71,13 +71,13 @@ GROUP BY ALL
 SELECT *,
   coalesce(rain_3d_max_mm >= 50, false) AS flag_heavy_rain,
   coalesce(heat_3d_max_c >= 41, false) AS flag_extreme_heat,
-  coalesce(gust_3d_max_kmh >= 60, false) AS flag_strong_wind,
+  coalesce(gust_3d_max_kmh >= 70, false) AS flag_strong_wind,
   coalesce(nullif(concat_ws(', ',
     CASE WHEN rain_3d_max_mm >= 50 THEN 'heavy rain' END,
     CASE WHEN heat_3d_max_c >= 41 THEN 'extreme heat' END,
-    CASE WHEN gust_3d_max_kmh >= 60 THEN 'strong wind' END), ''), 'none') AS warnings,
+    CASE WHEN gust_3d_max_kmh >= 70 THEN 'strong wind' END), ''), 'none') AS warnings,
   coalesce(nullif(concat_ws(', ',
     CASE WHEN rain_4_7_max_mm >= 50 THEN 'heavy rain' END,
     CASE WHEN heat_4_7_max_c >= 41 THEN 'extreme heat' END,
-    CASE WHEN gust_4_7_max_kmh >= 60 THEN 'strong wind' END), ''), 'none') AS outlook
+    CASE WHEN gust_4_7_max_kmh >= 70 THEN 'strong wind' END), ''), 'none') AS outlook
 FROM agg;

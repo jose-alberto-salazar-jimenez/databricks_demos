@@ -17,5 +17,6 @@ Design decisions (owner: Jose Alberto Salazar Jimenez).
 | 11 | Every row tagged with its source (`data_source`, `source_model`, `request_mode`) | Infer from folders | Forecast and reanalysis values must stay distinguishable |
 | 12 | One workspace, one catalog per environment | Separate prod workspace | Little setup; customers should run prod separately, deployed by a service principal |
 | 13 | Rule-based flags + GenAI advisories, no trained model yet | Trained 72h model + serving | A model needs labelled history first |
+| 14 | Wind warning at gusts >= 70 km/h, one rule for the region | 60 km/h; per-country thresholds | At 60, seasonal gap winds flagged 9 Nicaraguan towns, 7 within 3 km/h of the limit; agencies would tune per region |
 
 Open-Meteo's free tier is non-commercial: confirm the terms (or use a paid plan) before customer use.

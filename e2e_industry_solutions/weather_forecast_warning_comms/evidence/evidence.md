@@ -1,6 +1,6 @@
 # Evidence
 
-Measured results per FE Bar stage, dev target. Phases 1-3 ran on the first pilot region (Peru,
+Measured results per stage, dev target. Phases 1-3 ran on the first pilot region (Peru,
 Ecuador, Colombia, Panama, Costa Rica, 8,041 cells); from 1.5.0 the region is Central America
 (5,233 cells, 192 towns). Identifiers of the deleted first workspace are omitted.
 
@@ -19,6 +19,9 @@ Ecuador, Colombia, Panama, Costa Rica, 8,041 cells); from 1.5.0 the region is Ce
 * Lake cells reported highs near -10 C (the models' lake surface): lakes removed, 0 highs below 0 C.
 * Run 579620707769004 (2026-11-29): 4/4 tasks first try, 8,041 calls, silver 104,533 = 8,041 x 13.
   Central America test (BLZ, SLV): 440 calls, 3.5 min, all tasks green.
+* Full Central America run 499734199804330 (scheduled, run_date 2026-11-29 local): 4/4 tasks first
+  try; 5,233 calls in 53 batches, 61.9 min + pipeline 3.2 min; 20 GDACS events, no outage; each
+  forecast starts on 2026-11-28 (local yesterday), so run dates follow the local day.
 
 ## 3. GenAI: risk flags and advisories (phase 3)
 
@@ -38,14 +41,17 @@ causal claim; 2 farmer texts wrongly tie wind to mudslides.
 7-day version (1.5.0): 390/390 pass `numbers_ok` and mention days 4-7, 56-80 words. Puntarenas
 (es, citizen): heat warning at 41 C for days 1-3, outlook "sin condiciones activas", heat actions.
 
+Full run: 1,152 advisories (192 towns x 2 x 3), all `numbers_ok`, 0 model errors. Wind threshold
+raised 60 -> 70 km/h (DECISIONS #14): Nicaraguan warned cells 106 -> 37, warned towns 9 -> 2.
+
 ## 4. Lakebase and app (phase 4)
 
 Project `wfwc-dev` (endpoint 0.5-2 CU, scales to zero). Snapshot synced tables, both online:
 
-| Postgres table | Key | Rows (BLZ, CRI, PAN, SLV) |
+| Postgres table | Key | Rows (7 countries) |
 | --- | --- | --- |
-| `gold.location_weather_summary_synced` | `cell_id` | 1,707 |
-| `gold.advisories_synced` | `town_id, language, user_type` | 390 (65 towns, all `numbers_ok`) |
+| `gold.location_weather_summary_synced` | `cell_id` | 5,233 |
+| `gold.advisories_synced` | `town_id, language, user_type` | 1,152 (192 towns, all `numbers_ok`) |
 
 * Job tasks `sync_summary` / `sync_advisories` after `medallion`: run 579620707769004 moved both
   tables from run_date 2026-11-27 to 2026-11-29; the Postgres table id was unchanged, so grants survive.
@@ -63,6 +69,9 @@ questions, value indexing on towns and hazards.
 
 * Benchmarks, agent mode: run 1 6/7 (outlook matched exactly, missing combined hazards); after a
   hazard filter and an example query, 7/7, outlook matched with LIKE.
+* Full 7-country data, 70 km/h (2026-11-30): 4 benchmarks only had answers when an event occurred
+  (e.g. El Salvador wind: 0 rows at 70 km/h); rewritten to one row per town or country (24 NIC
+  towns, 21 PAN towns, 7 countries, keeping zero counts). Run: 7/7, none for review.
 * Sample answers matched independent SQL: 4 towns with extreme heat warnings (Puntarenas 41.1 C,
   La Palma, Tocumen, Union Choco); 19 cells with a days 4-7 heavy rain outlook (1 CRI, 18 PAN).
 * Tags: `domain = weather_warnings` on schemas, `license = CC-BY-4.0` on gold tables and `dim_town`.
@@ -73,4 +82,4 @@ questions, value indexing on towns and hazards.
 
 * Lakebase grants and the Genie space are not in the bundle; prod needs them recreated.
 * The GDACS outage fallback is tested with a simulated HTTP 400 only.
-* Full 7-country run scheduled 2026-11-29 18:30 Costa Rica time; results pending.
+* Job schedule edits in the UI are written back into `resources/daily_refresh.job.yml`; check the diff.

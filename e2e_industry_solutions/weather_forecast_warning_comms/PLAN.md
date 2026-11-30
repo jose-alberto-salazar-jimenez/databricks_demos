@@ -32,7 +32,7 @@ Pacific-side Dry Corridor and wets parts of the Caribbean side. 5,233 land cells
 ## 4. Warnings and advisories
 
 * Per cell: days 1-3 warnings and a less certain days 4-7 outlook for rain >= 50 mm/day, apparent
-  temperature >= 41 C and gusts >= 60 km/h.
+  temperature >= 41 C and gusts >= 70 km/h (DECISIONS #14).
 * Per town, language and persona, daily: an LLM advisory from gold values only; `numbers_ok`
   rejects any other number and the app shows only passing rows.
 
