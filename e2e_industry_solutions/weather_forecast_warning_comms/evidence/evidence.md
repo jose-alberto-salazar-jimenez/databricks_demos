@@ -69,8 +69,9 @@ questions, value indexing on towns and hazards.
 
 * Benchmarks, agent mode: run 1 6/7 (outlook matched exactly, missing combined hazards); after a
   hazard filter and an example query, 7/7, outlook matched with LIKE.
-* Rerun on the full 7-country data with 70 km/h (2026-11-30): 7/7, none for review. The El Salvador
-  wind question (0 rows at 70 km/h) was replaced by Nicaraguan wind towns (Jinotepe, Diriamba).
+* Full 7-country data, 70 km/h (2026-11-30): 4 benchmarks only had answers when an event occurred
+  (e.g. El Salvador wind: 0 rows at 70 km/h); rewritten to one row per town or country (24 NIC
+  towns, 21 PAN towns, 7 countries, keeping zero counts). Run: 7/7, none for review.
 * Sample answers matched independent SQL: 4 towns with extreme heat warnings (Puntarenas 41.1 C,
   La Palma, Tocumen, Union Choco); 19 cells with a days 4-7 heavy rain outlook (1 CRI, 18 PAN).
 * Tags: `domain = weather_warnings` on schemas, `license = CC-BY-4.0` on gold tables and `dim_town`.
