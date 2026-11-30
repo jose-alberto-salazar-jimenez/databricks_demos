@@ -11,6 +11,7 @@ under `[Unreleased]`; its last commit moves them to the new version. Full histor
 
 * PLAN, DECISIONS, README and CHANGELOG condensed for customer demos (history in git log).
 * Wind warning threshold 60 -> 70 km/h gusts (DECISIONS #14): Nicaraguan warned cells 106 -> 37.
+* Evidence: full 7-country run and Genie benchmarks on it (7/7; El Salvador wind question replaced).
 
 ## [1.6.0] - 2026-11-29
 
