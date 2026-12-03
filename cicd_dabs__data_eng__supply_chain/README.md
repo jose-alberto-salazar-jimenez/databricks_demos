@@ -107,10 +107,14 @@ cicd_dabs__data_eng__supply_chain/
 
 ## Environments
 
+Configure your own environment before deploying: in `databricks.yml`, set each target's `workspace.host` and
+`catalog` variable to your workspaces and catalogs, create one service principal per environment, and store its
+OAuth credentials as GitHub environment secrets (see *CI/CD flow*). The values below are placeholders.
+
 | Target | Workspace | Catalog | Mode | Deployed by |
 | --- | --- | --- | --- | --- |
-| `dev` (default) | dbc-3fb58c7d-ac94 | `dev_demo` | development (prefixed names, paused schedule) | you (laptop / Cursor) or the dev service principal (CI) |
-| `prod` | dbc-df52510d-0fb6 | `prod_demo` | production (daily 06:00 UTC schedule) | prod service principal from GitHub Actions only |
+| `dev` (default) | `<dev-workspace-host>` | `<dev_catalog>` | development (prefixed names, paused schedule) | you (laptop / Cursor) or the dev service principal `<dev-service-principal>` (CI) |
+| `prod` | `<prod-workspace-host>` | `<prod_catalog>` | production (daily 06:00 UTC schedule) | prod service principal `<prod-service-principal>` from GitHub Actions only |
 
 ## CI/CD flow
 
@@ -128,8 +132,8 @@ The branching model and the bundle code stay the same; staging is one more targe
 
 | Aspect | This demo (dev -> prod) | Three environments (dev -> stg -> prd) |
 | --- | --- | --- |
-| Workspaces and catalogs | 2 workspaces, `dev_demo` / `prod_demo` | A third workspace with a `stg_demo` catalog bound to it (cheaper option: a `stg_demo` catalog in the prod workspace, with less isolation) |
-| Identities | 2 service principals, GitHub environments `dev` and `prod` | A third service principal (`...-cicd-stg`) and a `stg` GitHub environment with its own 3 secrets |
+| Workspaces and catalogs | 2 workspaces, `<dev_catalog>` / `<prod_catalog>` | A third workspace with a `<stg_catalog>` catalog bound to it (cheaper option: a `<stg_catalog>` catalog in the prod workspace, with less isolation) |
+| Identities | 2 service principals, GitHub environments `dev` and `prod` | A third service principal (`<stg-service-principal>`) and a `stg` GitHub environment with its own 3 secrets |
 | Bundle | Targets `dev` and `prod` | Add a `stg` target (see below) |
 | Branching | Trunk-based: feature branch -> PR -> `main` | Unchanged: environments are bundle targets, not branches |
 | CD flow | Merge -> dev deploy + run -> approval -> prod | Merge -> dev deploy + run -> stg deploy + run (automatic) -> stg checks -> approval -> prod |
@@ -152,7 +156,7 @@ targets:
       host: https://<staging-workspace-host>
       root_path: /Workspace/Users/${workspace.current_user.userName}/.bundle/${bundle.name}/${bundle.target}
     variables:
-      catalog: stg_demo
+      catalog: <stg_catalog>
       job_schedule_cron: "0 0 5 * * ?" # or keep the job paused and run it from CD only
     permissions:
       - service_principal_name: ${workspace.current_user.userName}
@@ -170,7 +174,7 @@ targets:
 
 ```bash
 cd cicd_dabs__data_eng__supply_chain
-databricks auth login --host https://dbc-3fb58c7d-ac94.cloud.databricks.com --profile dev
+databricks auth login --host https://<dev-workspace-host> --profile dev   # replace <dev-workspace-host>, brackets included
 pip install pytest && pytest -v
 databricks bundle validate -t dev -p dev
 databricks bundle deploy   -t dev -p dev

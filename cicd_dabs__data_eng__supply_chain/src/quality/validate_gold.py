@@ -7,7 +7,7 @@
 
 # COMMAND ----------
 
-dbutils.widgets.text("catalog", "dev_demo")
+dbutils.widgets.text("catalog", "dabs_demo_dev")
 dbutils.widgets.text("schema", "supply_chain")
 fqn = f"`{dbutils.widgets.get('catalog')}`.`{dbutils.widgets.get('schema')}`"
 

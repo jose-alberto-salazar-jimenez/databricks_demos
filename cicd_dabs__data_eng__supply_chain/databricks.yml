@@ -10,7 +10,7 @@ include:
 variables:
   catalog:
     description: Unity Catalog catalog that holds the demo schema
-    default: dev_demo
+    default: dabs_demo_dev
   schema:
     description: Schema for all demo tables and the landing volume
     default: supply_chain
@@ -22,23 +22,24 @@ targets:
   dev:
     # Personal / CI scratch deployment: resources are prefixed with [dev <user>],
     # the schema is prefixed with dev_<user>_, and schedules are paused.
+    # CI deploys here with the dev service principal (sp-cicd-jasj-202611-demo-dev).
     mode: development
     default: true
     workspace:
-      host: https://dbc-8d2233b2-55c7.cloud.databricks.com
+      host: https://dbc-a1094430-b07f.cloud.databricks.com
     variables:
-      catalog: dev_demo
+      catalog: dabs_demo_dev
 
   prod:
     # Deployed only from GitHub Actions with the prod service principal
-    # (jasj-demo-sp-cicd-prd). For a service principal, workspace.current_user.userName
+    # (sp-cicd-jasj-202611-demo-prd). For a service principal, workspace.current_user.userName
     # is its application ID, so the deploying SP owns, manages and runs everything.
     mode: production
     workspace:
-      host: https://dbc-32f92230-2bf0.cloud.databricks.com
+      host: https://dbc-0855d5d3-17e2.cloud.databricks.com
       root_path: /Workspace/Users/${workspace.current_user.userName}/.bundle/${bundle.name}/${bundle.target}
     variables:
-      catalog: prod_demo
+      catalog: dabs_demo_prd
       job_schedule_cron: "0 0 7 * * ?" # daily at 07:00 UTC
     permissions:
       - service_principal_name: ${workspace.current_user.userName}
