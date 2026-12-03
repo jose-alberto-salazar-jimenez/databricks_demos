@@ -6,23 +6,26 @@ workspace with GitHub Actions.
 
 | Environment | Workspace | Catalog | Deployed by |
 | --- | --- | --- | --- |
-| dev | https://dbc-8d2233b2-55c7.cloud.databricks.com | `dev_demo` | you (Cursor) and `jasj-demo-sp-cicd-dev` (CI) |
-| prod | https://dbc-32f92230-2bf0.cloud.databricks.com | `prod_demo` | `jasj-demo-sp-cicd-prd` (CD, after approval) |
+| dev | `https://<dev-workspace-host>` | `<dev_catalog>` | you (Cursor) and `<dev-service-principal>` (CI) |
+| prod | `https://<prod-workspace-host>` | `<prod_catalog>` | `<prod-service-principal>` (CD, after approval) |
+
+Placeholders in angle brackets stand for your own workspaces, catalogs and service principals; configure them in
+`databricks.yml` and in the GitHub environment secrets before the demo.
 
 ---
 
 ## Before the demo (about 15 minutes)
 
 - [ ] In Cursor: `git checkout main && git pull --prune`, then `cd cicd_dabs__data_eng__supply_chain`
-- [ ] `databricks auth login --host https://dbc-3fb58c7d-ac94.cloud.databricks.com --profile dev`
+- [ ] `databricks auth login --host https://<dev-workspace-host> --profile dev`
       and check it with `databricks current-user me -p dev`
 - [ ] Pre-deploy your personal dev copy once so the live deploy is fast: `databricks bundle deploy -t dev -p dev`
 - [ ] Confirm `main` is at the baseline (reset with Act 8 if a previous demo left changes):
   - `databricks.yml`, prod target: `job_schedule_cron: "0 0 6 * * ?"`
   - `gold_delivery_performance` has no `late_shipments` / `avg_freight_cost` columns
 - [ ] Optional: prepare a local branch `demo/broken-reference` (do not push yet) for Act 4b
-- [ ] Browser tabs: GitHub repo + Actions tab; dev workspace (Jobs, Catalog `dev_demo`);
-      prod workspace (Jobs, Catalog `prod_demo`)
+- [ ] Browser tabs: GitHub repo + Actions tab; dev workspace (Jobs, Catalog `<dev_catalog>`);
+      prod workspace (Jobs, Catalog `<prod_catalog>`)
 - [ ] Make sure prod has data: the daily schedule has run at least once, or trigger the prod job manually
 - [ ] Check GitHub settings: `protect-main` ruleset active; `prod` environment has Required reviewers ticked
 
@@ -84,7 +87,7 @@ git checkout -b feature/prod-schedule-and-delivery-kpis
 
 ```yaml
     variables:
-      catalog: prod_demo
+      catalog: <prod_catalog>
       job_schedule_cron: "0 0 6 * * ?" # daily at 06:00 UTC
 ```
 change the last line to:
@@ -131,7 +134,7 @@ actually works before I open a PR."
 Then, in the dev workspace SQL editor (replace `<me>` with your prefix, shown by `databricks bundle summary -t dev -p dev`):
 ```sql
 SELECT carrier, warehouse_id, ship_month, delivered, late_shipments, on_time_rate, avg_freight_cost
-FROM dev_demo.dev_<me>_supply_chain.gold_delivery_performance
+FROM <dev_catalog>.dev_<me>_supply_chain.gold_delivery_performance
 ORDER BY ship_month DESC, carrier;
 ```
 
@@ -163,11 +166,11 @@ Point at the PR diff: one line of YAML for the schedule, two lines of PySpark fo
 
 **Show:**
 - Merge the pull request. The CD workflow starts:
-  `Unit tests` -> `Deploy and run in dev` (`bundle deploy` + `bundle run` as `jasj-demo-sp-cicd-dev`).
+  `Unit tests` -> `Deploy and run in dev` (`bundle deploy` + `bundle run` as `<dev-service-principal>`).
 - "It doesn't just deploy. It runs the whole job, and the gold checks act as a smoke test.
   If the data is wrong, the run fails and prod is never touched."
 - In the dev workspace: the service principal's job run, and the new columns in
-  `dev_demo.dev_jasj_demo_sp_cicd_dev_supply_chain.gold_delivery_performance`.
+  `<dev_catalog>.dev_<dev_sp_prefix>_supply_chain.gold_delivery_performance` (`<dev_sp_prefix>` is shown by `databricks bundle summary -t dev`).
 - Point out the dev job schedule is still paused: development mode.
 
 ## Act 6: Approve the move to prod (4 min)
@@ -178,7 +181,7 @@ Point at the PR diff: one line of YAML for the schedule, two lines of PySpark fo
 - In the prod workspace:
   - Jobs -> `cicd_dabs__data_eng__supply_chain_job` -> **Schedules & Triggers**: now 07:00 and 19:00 UTC.
     "Nobody clicked that. It came from one line in Git." Edit mode is locked: nobody hand-edits prod.
-  - After the CD run finishes: the new columns in `prod_demo.supply_chain.gold_delivery_performance`.
+  - After the CD run finishes: the new columns in `<prod_catalog>.supply_chain.gold_delivery_performance`.
 
 ## Act 7: Wrap-up and governance (2 min)
 
@@ -261,7 +264,7 @@ all done in your own dev copy before pushing:
 
 | Symptom | Fix |
 | --- | --- |
-| Auth error in Cursor | `databricks auth login --host https://dbc-3fb58c7d-ac94.cloud.databricks.com --profile dev` |
+| Auth error in Cursor | `databricks auth login --host https://<dev-workspace-host> --profile dev` |
 | CD feels slow | Narrate over the Actions log; the dev run takes about 2.5 minutes |
 | Prod approval not showing | Check the `prod` environment still has Required reviewers ticked |
 | `Scopes 'all-apis' are not assigned` | The service principal's OAuth secret is scoped; generate an unscoped one |

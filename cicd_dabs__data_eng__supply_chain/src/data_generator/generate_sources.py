@@ -28,7 +28,7 @@ from datetime import datetime, timedelta, timezone
 
 import pandas as pd
 
-dbutils.widgets.text("catalog", "dev_demo")
+dbutils.widgets.text("catalog", "dabs_demo_dev")
 dbutils.widgets.text("schema", "supply_chain")
 dbutils.widgets.text("volume", "landing")
 
