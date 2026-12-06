@@ -5,6 +5,10 @@ under `[Unreleased]`; its last commit moves them to the new version. Full histor
 
 ## [Unreleased]
 
+### Changed
+
+* PLAN: buyers (funder, early-warning lead) with KPIs, measured baseline and targets.
+
 ## [1.6.1] - 2026-11-29
 
 ### Changed

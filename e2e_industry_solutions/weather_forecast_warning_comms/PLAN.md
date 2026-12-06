@@ -3,14 +3,20 @@
 Forecasts, extreme events and ENSO turned into local, multilingual, preventive advisories with
 citizen feedback: a proof of concept on Databricks with public data only.
 
-## 1. Customer problem
+## 1. Customer problem and buyers
 
-* Who: national meteorological and civil protection agencies (e.g. CNE Costa Rica, CONRED
-  Guatemala) that must warn people before floods, landslides, heat and drought.
+* Who: national civil protection agencies (e.g. CNE Costa Rica, CONRED Guatemala) that must
+  warn people before floods, landslides, heat and drought.
 * Pain: generic one-language bulletins are ignored; no feedback on forecast accuracy; ENSO risk
-  is not made local.
-* Users: citizens, farmers, municipalities. KPIs: warning lead time, share of users served in
-  their language and persona, citizen-reported accuracy, feedback per event.
+  is not made local. End users: citizens, farmers, municipalities (app); analysts (Genie).
+
+| Buyer | Accountable for | Baseline -> PoC (measured) | Target |
+| --- | --- | --- | --- |
+| Civil protection director, disaster-risk budget owner (funds it) | Population covered by targeted warnings (Sendai target G), cost | 1 generic bulletin per country (assumed) -> 1,152 advisories/day: 192 towns x 2 languages x 3 audiences; prod $17/day at list price, $1.73 of it per daily data + AI run | Every town of 30,000+, < $10k/year |
+| Head of the early-warning unit (runs it daily) | False alarms, time to publish, message accuracy | Wind 60 -> 70 km/h: Nicaraguan warned towns 9 -> 2; advisories with invented numbers 79 of 654 -> 0 published; ready ~06:07 daily, no staff time | Citizen-reported accuracy >= 80% per town after 90 days |
+
+Decisions per buyer: #14 (wind threshold) and the numbers guardrail serve the unit head;
+serverless and Lakebase scale-to-zero serve the budget owner.
 
 ## 2. Pilot region
 
