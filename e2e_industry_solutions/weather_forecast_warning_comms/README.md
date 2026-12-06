@@ -25,6 +25,7 @@ Repository layout: ARCHITECTURE.md section 3.
 2. From this folder: `databricks bundle validate -t dev`, then `databricks bundle deploy -t dev`.
 3. Run the daily job once (ingestion, then the medallion pipeline):
    `databricks bundle run -t dev daily_refresh`.
-4. Start the app with `databricks bundle run -t dev citizen_app`; apply `src/governance.sql` once.
+4. Start the app with `databricks bundle run -t dev citizen_app`. The job's last task applies the
+   grants and the Genie space.
 
 Contributing: feature branch, entry under `[Unreleased]` in CHANGELOG.md, pull request.
