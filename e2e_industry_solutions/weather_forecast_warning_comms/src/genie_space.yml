@@ -1,6 +1,5 @@
-# Genie agent "Weather warnings - Central America", exported 2026-11-29 (ids dropped). Table names
-# are relative to `catalog`. Recreate via the Genie API (POST /api/2.0/genie/spaces); not a bundle resource.
-catalog: weather_forecast_warnings_comms_dev
+# Genie agent "Weather warnings - Central America (<target>)". Table names are relative to the
+# target's catalog; src/setup_access.py creates or updates the space from this file on every run.
 description: Days 1-3 weather warnings, days 4-7 outlook and LLM advisories for 192 Central American towns.
 tables:
   gold.advisories:
@@ -26,10 +25,10 @@ text_instructions: |-
   Units: mm, C, km/h. Round values you compute or aggregate to 1 decimal.
 joins:
   - title: Town to its grid-cell forecast  # many to one
-    on: dim_town.cell_id = location_weather_summary.cell_id
+    join: dim_town.cell_id = location_weather_summary.cell_id
     use: Any town-level question about warnings, outlook or forecast values; several towns can share a cell.
   - title: Advisory to its town  # many to one
-    on: advisories.town_id = dim_town.town_id
+    join: advisories.town_id = dim_town.town_id
     use: Advisory questions that need town attributes (population, coordinates).
 filters:
   Approved advisories (default for any advisory question): advisories.numbers_ok = true

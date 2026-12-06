@@ -1,7 +1,6 @@
 # System Architecture
 
-How the solution and the codebase are structured (Mermaid diagrams render on GitHub). PoC scope
-and deferred parts: PLAN.md.
+How the solution and the codebase are structured (Mermaid renders on GitHub). Scope: PLAN.md.
 
 ## 1. Logical architecture
 
@@ -27,8 +26,8 @@ flowchart TB
   app --> fb
 ```
 
-Job tasks: `ingest_sources` -> `medallion` -> `sync_summary` + `sync_advisories`. Advisories:
-192 towns x 2 languages x 3 user types per day.
+Job tasks: `ingest_sources` -> `medallion` -> `sync_summary` + `sync_advisories` -> `setup_access`.
+Advisories: 192 towns x 2 languages x 3 user types per day.
 
 ## 2. Data model (Unity Catalog)
 
@@ -47,19 +46,19 @@ erDiagram
 * `cell_id`: deterministic id from rounded lat/lon and grid size (10 km), stable across grid versions.
 * `run_date`: local day in `refresh_timezone`, matching Open-Meteo's local days.
 * Lineage: every landed row carries `data_source`, `source_url`, `source_model`, `request_mode`
-  (from `source_registry.py`, also written to `reference/data_sources/sources.jsonl`).
-* Governance (`src/governance.sql`): `domain` and `license` tags; the app service principal has
-  SELECT on gold only. No personal data in UC; feedback lives in Lakebase.
+  (from `source_registry.py`).
+* Governance (`setup_access`): `domain` and `license` tags; the app service principal reads gold
+  only. No personal data in UC; feedback lives in Lakebase.
 
 ## 3. Codebase
 
 | Path | Responsibility | Runs on |
 | --- | --- | --- |
 | `databricks.yml`, `resources/` | Bundle: variables, dev/prod targets, job, pipeline, volume, Lakebase, app | CLI |
-| `src/ingestion/` | `ingest_sources.py` notebook; `source_registry.py`, `ingest_lib.py` (retry, rate limits, Open-Meteo), `context_lib.py` (grid, GeoNames, ENSO, GDACS) | Serverless job |
+| `src/ingestion/` | `ingest_sources.py` notebook; `ingest_lib.py` (rate limits, Open-Meteo), `context_lib.py` (grid, ENSO, GDACS) | Serverless job |
 | `src/pipeline/` | SDP SQL: `bronze/raw_sources.sql`, one file per silver/gold dataset | Serverless pipeline |
 | `src/app/` | Dash app (`assets/style.css`: phone frame, light/dark) | Databricks Apps |
-| `src/genie_space.yml`, `src/governance.sql` | Genie agent config, tags and grants (applied once) | Genie API, SQL |
+| `src/setup_access.py`, `src/genie_space.yml` | Tags, grants (UC, Lakebase) and the Genie space, every run | Serverless job |
 | `evidence/evidence.md` | Measured results per stage | - |
 
 Conventions: snake_case; configuration via bundle variables, no hard-coded ids; one module per
@@ -78,12 +77,11 @@ concern; every file under 9,000 characters.
 | dev | `weather_forecast_warnings_comms_dev` | jobs prefixed `[dev <user>]`, schedule paused |
 | prod | `weather_forecast_warnings_comms` | daily schedule via `refresh_pause_status` |
 
-One workspace, separate catalogs; a customer deployment would put prod in its own workspace,
-deployed by a service principal. Flow: feature branch -> PR -> merge to main -> deploy prod.
+One workspace, separate catalogs (DECISIONS #12). Flow: feature branch -> PR -> main -> deploy prod.
 
 ## 6. Non-functional design
 
-* Cost: daily batch, serverless, open low-cost LLM, cached advisories.
+* Cost: daily batch, serverless, open low-cost LLM, cached advisories ($17/day in prod, PLAN.md).
 * Limits: 5,233 calls/day in Open-Meteo's free tier (10k/day; 1 call while <= 10 variables, <= 14 days);
   rate limits 550/min, 4,800/hour; runs stop over `daily_call_budget` (9,500).
 * Reliability: idempotent, resumable loads per run date; a GDACS outage is recorded, not fatal.

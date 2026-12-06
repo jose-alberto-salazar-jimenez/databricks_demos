@@ -50,6 +50,18 @@ resources:
             - task_key: medallion
           pipeline_task:
             pipeline_id: ${resources.postgres_synced_tables.advisories_sync.status.pipeline_id}
+        - task_key: setup_access # idempotent: UC tags/grants, Lakebase grants, Genie space
+          depends_on:
+            - task_key: sync_summary
+            - task_key: sync_advisories
+          notebook_task:
+            notebook_path: ../src/setup_access.py
+            base_parameters:
+              catalog: ${var.catalog}
+              app_name: ${resources.apps.citizen_app.name}
+              endpoint: ${resources.postgres_endpoints.primary.id}
+              warehouse_id: ${var.warehouse_id}
+              genie_title: Weather warnings - Central America (${bundle.target})
       tags:
         project: weather_forecast_warning_comms
         layer: ingestion

@@ -18,5 +18,6 @@ Design decisions (owner: Jose Alberto Salazar Jimenez).
 | 12 | One workspace, one catalog per environment | Separate prod workspace | Little setup; customers should run prod separately, deployed by a service principal |
 | 13 | Rule-based flags + GenAI advisories, no trained model yet | Trained 72h model + serving | A model needs labelled history first |
 | 14 | Wind warning at gusts >= 70 km/h, one rule for the region | 60 km/h; per-country thresholds | At 60, seasonal gap winds flagged 9 Nicaraguan towns, 7 within 3 km/h of the limit; agencies would tune per region |
+| 15 | Grants and Genie space applied by the job's `setup_access` task from repo config | Bundle `postgres_roles`, `genie_spaces` resources | Roles cannot grant tables; the Genie definition (10.5k chars) exceeds the 9k file limit; the task converges every run |
 
 Open-Meteo's free tier is non-commercial: confirm the terms (or use a paid plan) before customer use.
