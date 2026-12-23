@@ -1,4 +1,8 @@
 # Databricks notebook source
+# /// script
+# [tool.databricks.environment]
+# environment_version = "6"
+# ///
 # MAGIC %md
 # MAGIC # Unity Catalog Fine-Grained Governance Demo (Setup Notebook)
 # MAGIC
@@ -135,152 +139,295 @@ for s, c in schemas.items():
 # DBTITLE 1,Step 3 header
 # MAGIC %md
 # MAGIC ## 3. Synthetic data
-# MAGIC Deterministic synthetic data (same rows every run), 3 regions: AMER, EMEA, APAC.
+# MAGIC Deterministic synthetic data (same rows every run, reference date 2026-12-15), 3 regions (AMER, EMEA, APAC) and 12 countries. All names, companies, IDs and accounts are fictional; emails use `example.com`.
 # MAGIC
 # MAGIC | Table | Rows | Notes |
 # MAGIC | --- | --- | --- |
-# MAGIC | `sales.customers` | 200 | Contact name / email / phone (PII) |
-# MAGIC | `sales.orders` | 2,000 | Amount, discount, gross margin |
-# MAGIC | `sales.region_targets` | 6 | Used for the classic (non-ABAC) row filter + mask demo |
-# MAGIC | `finance.invoices` | 2,000 | Amounts + customer bank account (PII) |
-# MAGIC | `finance.cost_center_budget` | 120 | Budget vs actual |
-# MAGIC | `hr.employees` | 300 | National ID, home address, salary |
-# MAGIC | `hr.performance_reviews` | 600 | Ratings, bonus, free-text manager comments |
+# MAGIC | `sales.customers` | 200 | B2B accounts with company name, contact email, local phone (PII), country, industry, segment (Enterprise / Mid-Market / SMB) |
+# MAGIC | `sales.orders` | 2,000 | Price list x quantity, discount by segment, net amount, margin by product line, quarter-end seasonality, account-owner reps |
+# MAGIC | `sales.region_targets` | 6 | FY2025 / FY2026 targets derived from 2025 bookings. Used for the classic (non-ABAC) row filter + mask demo |
+# MAGIC | `finance.invoices` | 2,000 | One per order: net amount, local tax / VAT, payment terms and due date, status from due date, bank account (PII, IBAN-style in EMEA) |
+# MAGIC | `finance.cost_center_budget` | 120 | Budget vs actual by region, cost center and quarter (FY26-Q4 quarter-to-date) |
+# MAGIC | `hr.employees` | 300 | 12 teams (3 regions x 4 departments). National ID (US SSN / UK NI / India PAN format), home address, level pyramid, salary bands |
+# MAGIC | `hr.performance_reviews` | 600 | Bell-shaped ratings, goals met, bonus from salary x level target x rating, rating-consistent manager comments |
 # MAGIC | `governance.team_managers` | 12 | Manager-to-team mapping (team T01 is managed by the demo manager) |
 
 # COMMAND ----------
 
 # DBTITLE 1,Create Sales tables
 REG = "array('AMER','EMEA','APAC')"
+AS_OF = "DATE'2026-12-15'"  # fixed "today" for the synthetic data, so every run produces the same rows
 
+# Country reference shared by Sales and Finance: region, phone prefix, sales tax / VAT rate, company legal suffix
+COUNTRIES = """SELECT * FROM VALUES
+  ('AMER', 0, 'United States',        'US', '+1',   0.07, 'Inc.'),
+  ('AMER', 1, 'Canada',               'CA', '+1',   0.05, 'Corp.'),
+  ('AMER', 2, 'Brazil',               'BR', '+55',  0.17, 'Ltda.'),
+  ('AMER', 3, 'Mexico',               'MX', '+52',  0.16, 'S.A. de C.V.'),
+  ('EMEA', 0, 'United Kingdom',       'GB', '+44',  0.20, 'Ltd'),
+  ('EMEA', 1, 'Germany',              'DE', '+49',  0.19, 'GmbH'),
+  ('EMEA', 2, 'France',               'FR', '+33',  0.20, 'SAS'),
+  ('EMEA', 3, 'United Arab Emirates', 'AE', '+971', 0.05, 'LLC'),
+  ('APAC', 0, 'India',                'IN', '+91',  0.18, 'Pvt Ltd'),
+  ('APAC', 1, 'Japan',                'JP', '+81',  0.10, 'K.K.'),
+  ('APAC', 2, 'Singapore',            'SG', '+65',  0.09, 'Pte Ltd'),
+  ('APAC', 3, 'Australia',            'AU', '+61',  0.10, 'Pty Ltd')
+AS t(region, country_idx, country, iso, phone_prefix, tax_rate, legal_suffix)"""
+
+# Customers: fictional B2B accounts. Region mix 45% AMER / 35% EMEA / 20% APAC, segment mix 15% Enterprise / 35% Mid-Market / 50% SMB
 run(f"""
 CREATE OR REPLACE TABLE {CATALOG}.sales.customers
-COMMENT 'Customer master (synthetic)' AS
-SELECT format_string('C%05d', id) AS customer_id,
-  concat(element_at(array('Acme','Globex','Initech','Umbrella','Stark','Wayne','Wonka','Hooli','Vandelay','Soylent'), CAST(id % 10 AS INT) + 1),
-         ' ', element_at(array('Corp','Ltd','Group','Holdings','Inc'), CAST(id % 5 AS INT) + 1), ' #', id) AS customer_name,
-  concat('buyer', id, '@', lower(element_at(array('acme','globex','initech','umbrella','stark','wayne','wonka','hooli','vandelay','soylent'), CAST(id % 10 AS INT) + 1)), '.example.com') AS contact_email,
-  format_string('+1-555-%04d', id) AS contact_phone,
-  element_at({REG}, CAST(id % 3 AS INT) + 1) AS region,
-  CASE CAST(id % 3 AS INT)
-    WHEN 0 THEN element_at(array('United States','Canada','Brazil','Mexico'), CAST(id % 4 AS INT) + 1)
-    WHEN 1 THEN element_at(array('United Kingdom','Germany','France','UAE'), CAST(id % 4 AS INT) + 1)
-    ELSE element_at(array('India','Japan','Singapore','Australia'), CAST(id % 4 AS INT) + 1) END AS country,
-  element_at(array('Enterprise','Mid-Market','SMB'), CAST((id * 7) % 3 AS INT) + 1) AS segment,
-  date_add(DATE'2023-01-01', CAST((id * 37) % 900 AS INT)) AS created_date
-FROM range(1, 201) AS t(id)""")
+COMMENT 'Customer master (synthetic): fictional B2B accounts in 12 countries' AS
+WITH b AS (
+  SELECT id,
+    CASE WHEN pmod(hash(id, 'reg'), 100) < 45 THEN 'AMER' WHEN pmod(hash(id, 'reg'), 100) < 80 THEN 'EMEA' ELSE 'APAC' END AS region,
+    CASE WHEN pmod(hash(id, 'cty'), 10) < 5 THEN 0 WHEN pmod(hash(id, 'cty'), 10) < 7 THEN 1
+         WHEN pmod(hash(id, 'cty'), 10) < 9 THEN 2 ELSE 3 END AS country_idx,
+    element_at(array('Northwind','Bluepeak','Silverline','Brightwater','Ironbridge','Redwood','Clearpath','Summit','Harborview','Evergreen',
+                     'Lumen','Atlas','Crescent','Pinecrest','Keystone','Meridian','Oakridge','Starling','Cobalt','Riverside'),
+               CAST(pmod(id - 1, 20) AS INT) + 1) AS brand,
+    element_at(array('Logistics','Retail','Health','Manufacturing','Financial','Energy','Foods','Telecom','Insurance','Software'),
+               CAST(floor((id - 1) / 20) AS INT) + 1) AS industry
+  FROM range(1, 201) AS t(id))
+SELECT format_string('C%05d', b.id) AS customer_id,
+  concat(b.brand, ' ', b.industry, ' ', c.legal_suffix) AS customer_name,
+  concat(lower(element_at(array('James','Olivia','Lucas','Emma','Arjun','Mei','Hiroshi','Sophie','Carlos','Fatima','Noah','Ana'), CAST(pmod(hash(b.id, 'cf'), 12) AS INT) + 1)), '.',
+         lower(element_at(array('Walker','Bennett','Moreau','Schmidt','Iyer','Nakamura','Lim','Oliveira','Hughes','Haddad','Fischer','Reyes'), CAST(pmod(hash(b.id, 'cl'), 12) AS INT) + 1)),
+         '@', lower(b.brand), '-', lower(b.industry), '.example.com') AS contact_email,
+  concat(c.phone_prefix, ' ', format_string('%03d %03d %04d', pmod(hash(b.id, 'p1'), 900) + 100, pmod(hash(b.id, 'p2'), 900) + 100, pmod(hash(b.id, 'p3'), 10000))) AS contact_phone,
+  b.region,
+  c.country,
+  CASE WHEN pmod(hash(b.id, 'seg'), 100) < 15 THEN 'Enterprise' WHEN pmod(hash(b.id, 'seg'), 100) < 50 THEN 'Mid-Market' ELSE 'SMB' END AS segment,
+  date_add(DATE'2019-01-01', CAST(pmod(hash(b.id, 'cd'), 2190) AS INT)) AS created_date,
+  b.industry
+FROM b JOIN ({COUNTRIES}) c ON c.region = b.region AND c.country_idx = b.country_idx""")
 
+# Orders: price list x quantity, discount by segment, net amount after discount, margin by product line,
+# a few large accounts place most orders, ~30% of deals close in the last two weeks of a quarter
 run(f"""
 CREATE OR REPLACE TABLE {CATALOG}.sales.orders
-COMMENT 'Sales orders (synthetic)' AS
-WITH b AS (SELECT id, (id % 200) + 1 AS cust_n FROM range(1, 2001) AS t(id))
+COMMENT 'Sales orders (synthetic): net amount after discount, quarter-end seasonality, account-owner reps' AS
+WITH o AS (
+  SELECT id,
+    CAST(floor(pow(pmod(hash(id, 'cu'), 10000) / 10000.0, 1.5) * 200) AS INT) + 1 AS cust_n,
+    date_add(DATE'2025-01-01', CAST(pmod(hash(id, 'od'), 700) AS INT)) AS d0
+  FROM range(1, 2001) AS t(id)),
+p AS (SELECT * FROM VALUES
+  (0, 'Platform Subscription', 24000, 82), (1, 'Analytics Add-on',      9000, 78), (2, 'AI Services',     15000, 70),
+  (3, 'Professional Services',  1800, 35), (4, 'Training',              1200, 55), (5, 'Premium Support',  6000, 65)
+  AS t(p_idx, product_line, unit_price, base_margin)),
+x AS (
+  SELECT o.id, o.d0, c.customer_id, c.region, c.segment, p.product_line, p.unit_price, p.base_margin,
+    date_sub(add_months(trunc(o.d0, 'QUARTER'), 3), CAST(pmod(hash(o.id, 'qd'), 14) AS INT) + 1) AS quarter_end_date,
+    pmod(hash(o.id, 'qe'), 100) < 30 AS quarter_end_deal,
+    CASE c.segment WHEN 'Enterprise' THEN 5 + pmod(hash(o.id, 'q'), 46)
+                   WHEN 'Mid-Market' THEN 2 + pmod(hash(o.id, 'q'), 14)
+                   ELSE 1 + pmod(hash(o.id, 'q'), 5) END AS qty,
+    CASE c.segment WHEN 'Enterprise' THEN 10 + pmod(hash(o.id, 'd'), 21)
+                   WHEN 'Mid-Market' THEN 5 + pmod(hash(o.id, 'd'), 16)
+                   ELSE pmod(hash(o.id, 'd'), 11) END AS disc,
+    CAST(pmod(hash(c.customer_id, 'rep'), 6) AS INT) + 1 AS rep_idx
+  FROM o
+  JOIN {CATALOG}.sales.customers c ON c.customer_id = format_string('C%05d', o.cust_n)
+  JOIN p ON p.p_idx = pmod(hash(o.id, 'pl'), 6))
 SELECT format_string('O%06d', id) AS order_id,
-  format_string('C%05d', cust_n) AS customer_id,
-  element_at({REG}, CAST(cust_n % 3 AS INT) + 1) AS region,
-  date_add(DATE'2025-01-01', CAST((id * 13) % 700 AS INT)) AS order_date,
-  element_at(array('Data Platform','AI Accelerator','Analytics Suite','Managed Services','Cloud Migration'), CAST(pmod(hash(id), 5) AS INT) + 1) AS product_line,
-  CAST(pmod(hash(id, 'q'), 20) + 1 AS INT) AS quantity,
-  CAST(500 + pmod(hash(id, 'a'), 95000) + pmod(hash(id, 'c'), 100) / 100.0 AS DECIMAL(18,2)) AS order_amount,
-  CAST(pmod(hash(id, 'd'), 25) AS DECIMAL(18,2)) AS discount_pct,
-  CAST(15 + pmod(hash(id, 'm'), 3000) / 100.0 AS DECIMAL(18,2)) AS gross_margin_pct,
-  concat('rep', pmod(hash(id, 'r'), 25) + 1, '@example.com') AS sales_rep_email
-FROM b""")
+  customer_id,
+  region,
+  CASE WHEN quarter_end_deal AND quarter_end_date <= {AS_OF} THEN quarter_end_date ELSE d0 END AS order_date,
+  product_line,
+  CAST(qty AS INT) AS quantity,
+  CAST(unit_price * qty * (100 - disc) / 100.0 AS DECIMAL(18,2)) AS order_amount,
+  CAST(disc AS DECIMAL(18,2)) AS discount_pct,
+  CAST(base_margin - disc / 2.0 + (pmod(hash(id, 'm'), 61) - 30) / 10.0 AS DECIMAL(18,2)) AS gross_margin_pct,
+  concat(element_at(CASE region
+    WHEN 'AMER' THEN array('emily.carter','michael.nguyen','jessica.ramirez','david.thompson','ashley.brooks','daniel.ortiz')
+    WHEN 'EMEA' THEN array('oliver.wright','hannah.becker','lea.dubois','marco.bianchi','amira.haddad','jack.collins')
+    ELSE array('rohan.mehta','yuki.sato','li.wei','chloe.tan','arjun.nair','sarah.mitchell') END, rep_idx), '@example.com') AS sales_rep_email
+FROM x""")
 
-# Small table used later to contrast classic table-level RLS / CLM with ABAC (intentionally NOT tagged)
+# Small table used later to contrast classic table-level RLS / CLM with ABAC (intentionally NOT tagged).
+# Targets are derived from 2025 bookings: FY2025 = bookings + 5%, FY2026 = bookings + 18% (growth plan).
 run(f"""
 CREATE OR REPLACE TABLE {CATALOG}.sales.region_targets
 COMMENT 'Annual sales targets per region - secured with a classic table-level row filter and column mask' AS
-SELECT * FROM VALUES
-  ('AMER', 2025, CAST(12500000 AS DECIMAL(18,2)), 'vp.amer@example.com'),
-  ('EMEA', 2025, CAST( 8300000 AS DECIMAL(18,2)), 'vp.emea@example.com'),
-  ('APAC', 2025, CAST( 6100000 AS DECIMAL(18,2)), 'vp.apac@example.com'),
-  ('AMER', 2026, CAST(14000000 AS DECIMAL(18,2)), 'vp.amer@example.com'),
-  ('EMEA', 2026, CAST( 9100000 AS DECIMAL(18,2)), 'vp.emea@example.com'),
-  ('APAC', 2026, CAST( 7200000 AS DECIMAL(18,2)), 'vp.apac@example.com')
-AS t(region, fiscal_year, target_amount, owner_email)""")
+WITH a AS (SELECT region, sum(order_amount) AS bookings_2025
+           FROM {CATALOG}.sales.orders WHERE year(order_date) = 2025 GROUP BY region)
+SELECT a.region, f.fiscal_year,
+  CAST(round(a.bookings_2025 * f.uplift, -5) AS DECIMAL(18,2)) AS target_amount,
+  concat('vp.', lower(a.region), '@example.com') AS owner_email
+FROM a CROSS JOIN (SELECT * FROM VALUES (2025, 1.05), (2026, 1.18) AS t(fiscal_year, uplift)) f""")
 
 # COMMAND ----------
 
 # DBTITLE 1,Create Finance tables
+# Invoices: one per order, invoice amount = order net amount, local sales tax / VAT, payment terms by segment.
+# Status is derived from the due date: not yet due -> OPEN (some paid early), recently past due -> some OVERDUE (SMB most often), older -> PAID.
+# Bank accounts: IBAN-style for EMEA, routing / account number elsewhere (one account per customer).
 run(f"""
 CREATE OR REPLACE TABLE {CATALOG}.finance.invoices
-COMMENT 'Customer invoices (synthetic)' AS
-WITH b AS (SELECT id, (id % 200) + 1 AS cust_n FROM range(1, 2001) AS t(id))
-SELECT format_string('INV%06d', id) AS invoice_id,
-  format_string('O%06d', id) AS order_id,
-  format_string('C%05d', cust_n) AS customer_id,
-  element_at({REG}, CAST(cust_n % 3 AS INT) + 1) AS region,
-  date_add(DATE'2025-01-15', CAST((id * 13) % 700 AS INT)) AS invoice_date,
-  CAST(500 + pmod(hash(id, 'a'), 95000) AS DECIMAL(18,2)) AS invoice_amount,
-  CAST((500 + pmod(hash(id, 'a'), 95000)) * 0.18 AS DECIMAL(18,2)) AS tax_amount,
-  element_at(array('PAID','PAID','PAID','OPEN','OVERDUE'), CAST(pmod(hash(id, 's'), 5) AS INT) + 1) AS payment_status,
-  format_string('ACCT-%04d-%06d', pmod(hash(cust_n, 'b1'), 10000), pmod(hash(cust_n, 'b2'), 1000000)) AS customer_bank_account
-FROM b""")
+COMMENT 'Customer invoices (synthetic): one per order, local tax / VAT, payment terms by segment' AS
+WITH x AS (
+  SELECT o.order_id, o.customer_id, o.region, o.order_amount, c.segment, k.iso, k.tax_rate, k.country_idx,
+    least(date_add(o.order_date, CAST(pmod(hash(o.order_id, 'id'), 8) AS INT)), {AS_OF}) AS invoice_date,
+    CASE c.segment WHEN 'Enterprise' THEN 60 WHEN 'Mid-Market' THEN 45 ELSE 30 END AS terms_days
+  FROM {CATALOG}.sales.orders o
+  JOIN {CATALOG}.sales.customers c ON c.customer_id = o.customer_id
+  JOIN ({COUNTRIES}) k ON k.country = c.country)
+SELECT concat('INV', substr(order_id, 2)) AS invoice_id,
+  order_id,
+  customer_id,
+  region,
+  invoice_date,
+  CAST(order_amount AS DECIMAL(18,2)) AS invoice_amount,
+  CAST(order_amount * tax_rate AS DECIMAL(18,2)) AS tax_amount,
+  CASE
+    WHEN date_add(invoice_date, terms_days) > {AS_OF}
+      THEN IF(pmod(hash(order_id, 'pe'), 100) < 25, 'PAID', 'OPEN')
+    WHEN date_add(invoice_date, terms_days) >= date_sub({AS_OF}, 120)
+     AND pmod(hash(order_id, 'ov'), 100) < CASE segment WHEN 'SMB' THEN 15 WHEN 'Mid-Market' THEN 8 ELSE 4 END
+      THEN 'OVERDUE'
+    ELSE 'PAID' END AS payment_status,
+  CASE WHEN region = 'EMEA'
+    THEN concat(iso, format_string('%02d', pmod(hash(customer_id, 'ck'), 90) + 10), ' ',
+                element_at(array('NWBK','DEUT','BNPA','EBIL'), country_idx + 1), ' ',
+                format_string('%04d %04d %04d %02d', pmod(hash(customer_id, 'a1'), 10000), pmod(hash(customer_id, 'a2'), 10000),
+                              pmod(hash(customer_id, 'a3'), 10000), pmod(hash(customer_id, 'a4'), 100)))
+    ELSE format_string('%09d / %010d', pmod(hash(customer_id, 'rt'), 900000000) + 100000000,
+                       CAST(pmod(hash(customer_id, 'ac'), 1000000000) AS BIGINT) * 10 + pmod(hash(customer_id, 'ad'), 10)) END AS customer_bank_account,
+  date_add(invoice_date, terms_days) AS due_date,
+  concat('NET ', terms_days) AS payment_terms
+FROM x""")
 
+# Budget vs actual: cost-center run rate scaled by region size, +12% budget growth in FY26 and a small quarterly ramp.
+# Actuals land at 92-105% of budget, Marketing overspends in Q4, and FY26-Q4 is quarter-to-date (as of AS_OF).
 run(f"""
 CREATE OR REPLACE TABLE {CATALOG}.finance.cost_center_budget
-COMMENT 'Budget vs actual by region / cost center / quarter (synthetic)' AS
+COMMENT 'Budget vs actual by region / cost center / quarter (synthetic, FY = calendar year, FY26-Q4 quarter-to-date)' AS
 SELECT r.region, c.cost_center, p.fiscal_quarter,
-  CAST(100000 + pmod(hash(r.region, c.cost_center, p.fiscal_quarter), 400000) AS DECIMAL(18,2)) AS budget_amount,
-  CAST((100000 + pmod(hash(r.region, c.cost_center, p.fiscal_quarter), 400000))
-       * (0.8 + pmod(hash(p.fiscal_quarter, c.cost_center, r.region), 40) / 100.0) AS DECIMAL(18,2)) AS actual_amount
-FROM (SELECT explode({REG}) AS region) r
-CROSS JOIN (SELECT explode(array('CC-100 Sales','CC-200 Delivery','CC-300 Marketing','CC-400 G&A','CC-500 R&D')) AS cost_center) c
-CROSS JOIN (SELECT explode(array('FY25-Q1','FY25-Q2','FY25-Q3','FY25-Q4','FY26-Q1','FY26-Q2','FY26-Q3','FY26-Q4')) AS fiscal_quarter) p""")
+  CAST(round(c.base * r.scale * p.growth, -3) AS DECIMAL(18,2)) AS budget_amount,
+  CAST(round(c.base * r.scale * p.growth *
+    CASE WHEN p.fiscal_quarter = 'FY26-Q4' THEN 0.80
+         ELSE 0.92 + pmod(hash(r.region, c.cost_center, p.fiscal_quarter), 14) / 100.0
+              + IF(c.cost_center = 'CC-300 Marketing' AND p.q = 4, 0.08, 0) END, -2) AS DECIMAL(18,2)) AS actual_amount
+FROM (SELECT * FROM VALUES ('AMER', 1.00), ('EMEA', 0.75), ('APAC', 0.45) AS t(region, scale)) r
+CROSS JOIN (SELECT * FROM VALUES ('CC-100 Sales', 900000), ('CC-200 Delivery', 700000), ('CC-300 Marketing', 400000),
+                                 ('CC-400 G&A', 300000), ('CC-500 R&D', 1200000) AS t(cost_center, base)) c
+CROSS JOIN (SELECT concat('FY', y, '-Q', q) AS fiscal_quarter, q, pow(1.12, y - 25) * (1 + 0.02 * (q - 1)) AS growth
+            FROM (SELECT * FROM VALUES (25), (26) AS a(y)) CROSS JOIN (SELECT * FROM VALUES (1), (2), (3), (4) AS b(q))) p""")
 
 # COMMAND ----------
 
 # DBTITLE 1,Create HR tables and manager mapping
+# 12 teams = 3 regions x 4 departments, 25 employees each
+DEPTS = "array('Sales','Engineering','Customer Success','Finance & HR')"
+
 # Manager-to-team mapping: the source of truth for team-scoped access (in production, sync this from the HR system)
 run(f"""
 CREATE OR REPLACE TABLE {GOV}.team_managers
 COMMENT 'Manager-to-team mapping used by the team-scoped row filter. Restricted to platform admins.' AS
 SELECT format_string('T%02d', id) AS team_id,
-  concat(element_at({REG}, CAST(id % 3 AS INT) + 1), ' - ',
-         element_at(array('Data Engineering','Analytics','Data Science','Consulting'), CAST(id % 4 AS INT) + 1)) AS team_name,
+  concat(element_at({REG}, CAST(id % 3 AS INT) + 1), ' - ', element_at({DEPTS}, CAST(id % 4 AS INT) + 1)) AS team_name,
   element_at({REG}, CAST(id % 3 AS INT) + 1) AS region,
-  CASE WHEN id = 1 THEN '{DEMO_MANAGER}' ELSE format_string('manager.t%02d@example.com', id) END AS manager_email
+  CASE WHEN id = 1 THEN '{DEMO_MANAGER}'
+       ELSE concat(element_at(array('', 'grace.kim', 'thomas.wagner', 'nisha.rao', 'robert.hayes', 'claire.martin', 'kenta.mori',
+                                    'laura.jensen', 'pierre.lambert', 'deepa.krishnan', 'samuel.adeyemi', 'isabel.moreno'), CAST(id AS INT)),
+                   '@example.com') END AS manager_email
 FROM range(1, 13) AS t(id)""")
 
+# Employees: region-appropriate names, addresses and national ID formats (US SSN / UK NI number / India PAN),
+# level pyramid (L1 25%, L2 30%, L3 25%, L4 15%, L5 5%), tenure that grows with level,
+# salary = level band x region factor x department factor, +/- 8%
 run(f"""
 CREATE OR REPLACE TABLE {CATALOG}.hr.employees
 COMMENT 'Employee master (synthetic)' AS
-WITH b AS (SELECT id, pmod(id, 12) + 1 AS team_n FROM range(1, 301) AS t(id))
+WITH b AS (
+  SELECT id, pmod(id, 12) + 1 AS team_n, pmod(hash(id, 'lv'), 100) AS lv_p,
+    CAST(pmod(hash(id, 'f'), 12) AS INT) + 1 AS f_i, CAST(pmod(hash(id, 'l'), 12) AS INT) + 1 AS l_i,
+    CAST(pmod(hash(id, 'ci'), 4) AS INT) + 1 AS city_i
+  FROM range(1, 301) AS t(id)),
+e AS (
+  SELECT *,
+    element_at({REG}, CAST(team_n % 3 AS INT) + 1) AS region,
+    element_at({DEPTS}, CAST(team_n % 4 AS INT) + 1) AS department,
+    CASE WHEN lv_p < 25 THEN 1 WHEN lv_p < 55 THEN 2 WHEN lv_p < 80 THEN 3 WHEN lv_p < 95 THEN 4 ELSE 5 END AS lvl
+  FROM b),
+n AS (
+  SELECT *,
+    element_at(CASE region
+      WHEN 'AMER' THEN array('James','Maria','Michael','Jennifer','Carlos','Ashley','David','Sofia','Kevin','Emily','Luis','Rachel')
+      WHEN 'EMEA' THEN array('Oliver','Emma','Lukas','Sophie','Pierre','Hannah','Marco','Amira','Jack','Lea','Omar','Charlotte')
+      ELSE array('Aarav','Priya','Kenji','Yuki','Wei','Mei','Rohan','Ananya','Hiroshi','Chloe','Arjun','Sakura') END, f_i) AS first_name,
+    element_at(CASE region
+      WHEN 'AMER' THEN array('Smith','Johnson','Garcia','Brown','Martinez','Davis','Lopez','Wilson','Anderson','Taylor','Hernandez','Moore')
+      WHEN 'EMEA' THEN array('Muller','Schmidt','Dubois','Rossi','Wright','Becker','Bernard','Haddad','Collins','Fischer','Martin','Evans')
+      ELSE array('Sharma','Patel','Tanaka','Sato','Chen','Wang','Iyer','Nair','Suzuki','Tan','Reddy','Watanabe') END, l_i) AS last_name
+  FROM e)
 SELECT format_string('E%05d', id) AS employee_id,
-  concat(element_at(array('Aarav','Priya','John','Maria','Wei','Fatima','Lukas','Sofia','Kenji','Amara','Liam','Ana'), CAST(pmod(hash(id,'f'), 12) AS INT) + 1), ' ',
-         element_at(array('Sharma','Patel','Smith','Garcia','Chen','Khan','Muller','Rossi','Tanaka','Okafor','Brown','Silva'), CAST(pmod(hash(id,'l'), 12) AS INT) + 1)) AS full_name,
-  format_string('employee%05d@example.com', id) AS work_email,
-  format_string('%03d-%02d-%04d', pmod(hash(id,'s1'), 900) + 100, pmod(hash(id,'s2'), 90) + 10, pmod(hash(id,'s3'), 9000) + 1000) AS national_id,
-  concat(pmod(hash(id,'h'), 9000) + 100, ' ', element_at(array('Main St','High St','MG Road','Rue de Paris','Hauptstrasse','Orchard Rd'), CAST(pmod(hash(id,'st'), 6) AS INT) + 1)) AS home_address,
-  element_at({REG}, CAST(team_n % 3 AS INT) + 1) AS region,
+  concat(first_name, ' ', last_name) AS full_name,
+  concat(lower(substr(first_name, 1, 1)), lower(last_name), id, '@example.com') AS work_email,
+  CASE region
+    WHEN 'AMER' THEN format_string('%03d-%02d-%04d', pmod(hash(id, 's1'), 565) + 100, pmod(hash(id, 's2'), 89) + 10, pmod(hash(id, 's3'), 9000) + 1000)
+    WHEN 'EMEA' THEN concat(element_at(array('AB','CE','JK','LM','PR','TW'), CAST(pmod(hash(id, 'n1'), 6) AS INT) + 1),
+                            format_string('%06d', pmod(hash(id, 'n2'), 1000000)),
+                            element_at(array('A','B','C','D'), CAST(pmod(hash(id, 'n3'), 4) AS INT) + 1))
+    ELSE concat(element_at(array('AAK','BCP','DFH','GKM','JLR','MNT'), CAST(pmod(hash(id, 'p1'), 6) AS INT) + 1), 'P',
+                upper(substr(last_name, 1, 1)), format_string('%04d', pmod(hash(id, 'p2'), 10000)),
+                element_at(array('A','F','K','Z'), CAST(pmod(hash(id, 'p3'), 4) AS INT) + 1))
+  END AS national_id,
+  concat(pmod(hash(id, 'h'), 980) + 10, ' ',
+    element_at(CASE region
+      WHEN 'AMER' THEN array('Congress Avenue', 'Wacker Drive', 'King Street West', 'Madison Avenue')
+      WHEN 'EMEA' THEN array('Old Street', 'Torstrasse', 'Rue de Rivoli', 'Sheikh Zayed Road')
+      ELSE array('MG Road', 'Orchard Road', 'George Street', 'Marunouchi') END, city_i), ', ',
+    element_at(CASE region
+      WHEN 'AMER' THEN array('Austin, TX 78701', 'Chicago, IL 60606', 'Toronto, ON M5V 2T6', 'New York, NY 10022')
+      WHEN 'EMEA' THEN array('London EC1V 9LT', 'Berlin 10119', 'Paris 75001', 'Dubai')
+      ELSE array('Bengaluru 560001', 'Singapore 238823', 'Sydney NSW 2000', 'Tokyo 100-0005') END, city_i)) AS home_address,
+  region,
   format_string('T%02d', team_n) AS team_id,
-  element_at(array('Data Engineering','Analytics','Data Science','Consulting'), CAST(team_n % 4 AS INT) + 1) AS department,
-  element_at(array('L1','L2','L3','L4','L5'), CAST(pmod(hash(id,'lv'), 5) AS INT) + 1) AS job_level,
-  date_add(DATE'2016-01-01', CAST(pmod(hash(id,'hd'), 3500) AS INT)) AS hire_date,
-  CAST(40000 + pmod(hash(id,'sal'), 110000) AS DECIMAL(18,2)) AS base_salary
-FROM b""")
+  department,
+  concat('L', lvl) AS job_level,
+  date_sub(DATE'2024-12-31', CAST(pmod(hash(id, 'hd'), 365 * (lvl + 1)) AS INT) + 30) AS hire_date,
+  CAST(round(element_at(array(65000, 85000, 110000, 140000, 185000), lvl)
+             * CASE region WHEN 'AMER' THEN 1.00 WHEN 'EMEA' THEN 0.85 ELSE 0.55 END
+             * CASE department WHEN 'Engineering' THEN 1.10 WHEN 'Sales' THEN 1.00 WHEN 'Customer Success' THEN 0.90 ELSE 0.95 END
+             * (0.92 + pmod(hash(id, 'sal'), 17) / 100.0) / 500) * 500 AS DECIMAL(18,2)) AS base_salary
+FROM n""")
 
+# Reviews: bell-shaped ratings (1: 5%, 2: 15%, 3: 50%, 4: 22%, 5: 8%), goals met and comments consistent with the rating,
+# semi-annual bonus = salary x target % by level / 2 x rating multiplier (0 / 0.5 / 1 / 1.25 / 1.5)
 run(f"""
 CREATE OR REPLACE TABLE {CATALOG}.hr.performance_reviews
 COMMENT 'Semi-annual performance reviews (synthetic) - source for HR talent dashboards' AS
-WITH b AS (SELECT e.id, p.review_period, pmod(e.id, 12) + 1 AS team_n
-           FROM range(1, 301) AS e(id)
-           CROSS JOIN (SELECT explode(array('2025-H1','2025-H2')) AS review_period) p)
-SELECT concat(format_string('E%05d', id), '-', review_period) AS review_id,
-  format_string('E%05d', id) AS employee_id,
-  format_string('T%02d', team_n) AS team_id,
-  element_at({REG}, CAST(team_n % 3 AS INT) + 1) AS region,
+WITH b AS (
+  SELECT e.employee_id, e.team_id, e.region, e.job_level, e.base_salary, p.review_period,
+    pmod(hash(e.employee_id, p.review_period, 'r'), 100) AS rp
+  FROM {CATALOG}.hr.employees e
+  CROSS JOIN (SELECT explode(array('2025-H1','2025-H2')) AS review_period) p),
+r AS (
+  SELECT *, CASE WHEN rp < 5 THEN 1 WHEN rp < 20 THEN 2 WHEN rp < 70 THEN 3 WHEN rp < 92 THEN 4 ELSE 5 END AS rating FROM b)
+SELECT concat(employee_id, '-', review_period) AS review_id,
+  employee_id,
+  team_id,
+  region,
   review_period,
-  CAST(pmod(hash(id, review_period, 'r'), 5) + 1 AS INT) AS rating,
-  CAST(50 + pmod(hash(id, review_period, 'g'), 51) AS DECIMAL(18,2)) AS goals_met_pct,
-  CAST(pmod(hash(id, review_period, 'bn'), 15000) AS DECIMAL(18,2)) AS bonus_amount,
-  element_at(array('Consistently exceeds expectations on client delivery.',
-                   'Strong technical skills; needs to improve stakeholder communication.',
-                   'Meets expectations. Discussed personal circumstances affecting Q3 output.',
-                   'Promotion candidate for next cycle.',
-                   'Performance improvement plan agreed with HR.'),
-             CAST(pmod(hash(id, review_period, 'c'), 5) AS INT) + 1) AS manager_comments
-FROM b""")
+  CAST(rating AS INT) AS rating,
+  CAST(element_at(array(45, 65, 85, 95, 105), rating) + pmod(hash(employee_id, review_period, 'g'), 21) AS DECIMAL(18,2)) AS goals_met_pct,
+  CAST(round(base_salary * element_at(array(0.05, 0.075, 0.10, 0.15, 0.20), CAST(substr(job_level, 2) AS INT)) / 2
+             * element_at(array(0.0, 0.5, 1.0, 1.25, 1.5), rating), -1) AS DECIMAL(18,2)) AS bonus_amount,
+  element_at(element_at(array(
+      array('Performance improvement plan agreed with HR.',
+            'Missed most goals this period; PIP started, follow-up review in 90 days.'),
+      array('Partially met goals; needs to improve stakeholder communication.',
+            'Extended medical leave affected this period; goals adjusted with HR.'),
+      array('Meets expectations. Solid, reliable delivery.',
+            'Meets expectations. Discussed personal circumstances affecting Q3 output.'),
+      array('Exceeded goals on key accounts; ready for a larger scope.',
+            'Strong technical leadership; mentors junior team members.'),
+      array('Promotion candidate for next cycle.',
+            'Top performer and retention risk; recommend a compensation review.')),
+    rating), CAST(pmod(hash(employee_id, review_period, 'c'), 2) AS INT) + 1) AS manager_comments
+FROM r""")
 
 display(spark.sql(f"""
 SELECT 'sales.customers' t, count(*) n FROM {CATALOG}.sales.customers UNION ALL
@@ -487,7 +634,7 @@ END""")
 # Quick unit test of the mask logic (independent of who runs it)
 display(spark.sql(f"""
 SELECT v AS original, {GOV}.mask_pii(v) AS masked
-FROM VALUES ('employee00001@example.com'), ('123-45-6789'), ('Aarav Sharma'), ('ACCT-1234-567890') AS t(v)"""))
+FROM VALUES ('ywang1@example.com'), ('603-55-8117'), ('Yuki Wang'), ('DE36 DEUT 1851 6386 3628 36') AS t(v)"""))
 
 # COMMAND ----------
 
