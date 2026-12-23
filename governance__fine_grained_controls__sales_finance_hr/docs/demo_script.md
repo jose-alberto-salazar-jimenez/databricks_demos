@@ -1,4 +1,4 @@
-# Unity Catalog Fine-Grained Governance: Demo Script (30 min)
+# Unity Catalog Fine-Grained Governance: Demo Script
 
 **Audience:** platform, data governance and security teams. \
 **Session:** Unity Catalog (UC) fine-grained controls: [governed tags](https://docs.databricks.com/aws/en/admin/governed-tags/manage-governed-tags/), [Data Classification](https://docs.databricks.com/aws/en/data-governance/unity-catalog/data-classification/), [ABAC](https://docs.databricks.com/aws/en/data-governance/unity-catalog/abac/index/), [RLS / CLM](https://docs.databricks.com/aws/en/data-governance/unity-catalog/filters-and-masks/index/), PII handling for sensitive data. \
@@ -41,21 +41,21 @@ Every step below shows the **UI path** and the **SQL equivalent**, so the audien
 
 ---
 
-## Timeline
+## Agenda
 
-| Time | Section | Main surface |
-| --- | --- | --- |
-| 0:00 - 0:03 | 1. Framing and persona matrix | Slide / this doc |
-| 0:03 - 0:07 | 2. UC access control recap | Catalog Explorer, SQL |
-| 0:07 - 0:11 | 3. Data Classification | Catalog Explorer |
-| 0:11 - 0:15 | 4. Governed tags | Govern page, SQL |
-| 0:15 - 0:24 | 5. ABAC policies (row filters + column masks) live | Policies tab, notebook |
-| 0:24 - 0:27 | 6. HR: team-scoped access, de-identified views, classic RLS / CLM | Notebook, SQL |
-| 0:27 - 0:30 | 7. Monitoring, audit, and next steps | SQL, wrap-up |
+| Section | Main surface |
+| --- | --- |
+| 1. Framing and persona matrix | Slide / this doc |
+| 2. UC access control recap | Catalog Explorer, SQL |
+| 3. Data Classification | Catalog Explorer |
+| 4. Governed tags | Govern page, SQL |
+| 5. ABAC policies (row filters + column masks) live | Policies tab, notebook |
+| 6. HR: team-scoped access, de-identified views, classic RLS / CLM | Notebook, SQL |
+| 7. Monitoring, audit, and next steps | SQL, wrap-up |
 
 ---
 
-## 1. Framing (0:00 - 0:03)
+## 1. Framing
 
 **Talk track**
 * "A common question is: how do we restrict managers to performance data for their own teams only? The short answer is ABAC with governed tags. Today we build the building blocks and apply them to an HR example."
@@ -64,7 +64,7 @@ Every step below shows the **UI path** and the **SQL equivalent**, so the audien
 
 ---
 
-## 2. UC access control recap (0:03 - 0:07)
+## 2. UC access control recap
 
 Docs: [Permissions model concepts](https://docs.databricks.com/aws/en/data-governance/unity-catalog/access-control/permissions-concepts/) · [Privileges reference](https://docs.databricks.com/aws/en/data-governance/unity-catalog/access-control/privileges-reference/) · [Workspace-catalog binding](https://docs.databricks.com/aws/en/data-governance/unity-catalog/access-control/workspace-catalog-binding/)
 
@@ -90,7 +90,7 @@ SHOW GRANTS ON SCHEMA uc_governance_demo.hr;
 
 ---
 
-## 3. Data Classification (0:07 - 0:11)
+## 3. Data Classification
 
 Docs: [Data Classification](https://docs.databricks.com/aws/en/data-governance/unity-catalog/data-classification/) · [Governance Hub](https://docs.databricks.com/aws/en/admin/governance-hub/index/) · [INFORMATION_SCHEMA.COLUMN_TAGS](https://docs.databricks.com/aws/en/sql/language-manual/information-schema/column_tags/)
 
@@ -115,7 +115,7 @@ ORDER BY schema_name, table_name, column_name;
 
 ---
 
-## 4. Governed tags (0:11 - 0:15)
+## 4. Governed tags
 
 Docs: [Create and manage governed tags](https://docs.databricks.com/aws/en/admin/governed-tags/manage-governed-tags/) · [Governed tag permissions](https://docs.databricks.com/aws/en/admin/governed-tags/manage-permissions/) · [SET TAG](https://docs.databricks.com/aws/en/sql/language-manual/sql-ref-syntax-ddl-set-tag/)
 
@@ -168,11 +168,11 @@ WHERE tag_name LIKE 'demo_%';
 
 ---
 
-## 5. ABAC policies live (0:15 - 0:24)
+## 5. ABAC policies live
 
 Docs: [ABAC overview](https://docs.databricks.com/aws/en/data-governance/unity-catalog/abac/index/) · [Core concepts](https://docs.databricks.com/aws/en/data-governance/unity-catalog/abac/core-concepts/) · [Create and manage policies](https://docs.databricks.com/aws/en/data-governance/unity-catalog/abac/policies/) · [CREATE POLICY](https://docs.databricks.com/aws/en/sql/language-manual/sql-ref-syntax-ddl-create-policy/) · [Policy evaluation](https://docs.databricks.com/aws/en/data-governance/unity-catalog/abac/policy-evaluation/) · [ABAC tutorial](https://docs.databricks.com/aws/en/data-governance/unity-catalog/abac/tutorial/)
 
-### 5a. The UDFs (1 min)
+### 5a. The UDFs
 UDFs hold the logic; policies hold the targeting (who, which tables, which columns).
 
 ```sql
@@ -197,7 +197,7 @@ RETURNS DECIMAL(18,2)
 RETURN CAST(NULL AS DECIMAL(18,2));
 ```
 
-### 5b. Create a row filter policy in the UI (3 min)
+### 5b. Create a row filter policy in the UI
 Catalog > `uc_governance_demo` > **Policies** tab > **New policy**
 1. Name `region_row_filter`, description.
 2. Policy type: **Row filter**.
@@ -221,7 +221,7 @@ MATCH COLUMNS has_tag('demo_geo_region') AS region_col
 USING COLUMNS (region_col);
 ```
 
-### 5c. Column mask policies (2 min, show SQL, policies already exist from the notebook)
+### 5c. Column mask policies (show SQL, policies already exist from the notebook)
 ```sql
 -- PII: masked for everyone except admins and Finance EMEA
 CREATE OR REPLACE POLICY pii_mask
@@ -261,7 +261,7 @@ ON COLUMN amount_col;
 * "Policies are written **default-deny**: they target all account users and exempt only the trusted groups."
 * "Conditions are disjoint on purpose: a user can't receive two row filters on the same table, or two masks on the same column." See [policy evaluation](https://docs.databricks.com/aws/en/data-governance/unity-catalog/abac/policy-evaluation/).
 
-### 5d. Persona switch (3 min): the moment that sells it
+### 5d. Persona switch: the moment that sells it
 Notebook Step 11 (persona check cell), or run in the SQL editor:
 ```sql
 SELECT region, count(*) FROM uc_governance_demo.sales.orders GROUP BY region;
@@ -280,7 +280,7 @@ Switch: Settings > Identity and access > Groups > group > Members > add / remove
 
 ---
 
-## 6. HR focus (0:24 - 0:27)
+## 6. HR focus
 
 ### 6a. Manager-to-team access
 ```sql
@@ -330,7 +330,7 @@ HAVING count(*) >= 5;   -- small-cell suppression
 * Salted hash keeps joins possible without exposing the employee id. In production keep the salt out of the view text (secret or restricted table).
 * Base-table policies still apply through the view. For views that embed the access logic themselves, see [dynamic views](https://docs.databricks.com/aws/en/views/dynamic/).
 
-### 6c. Classic table-level RLS / CLM (contrast, 1 min)
+### 6c. Classic table-level RLS / CLM (contrast)
 Docs: [Manually apply row filters and column masks](https://docs.databricks.com/aws/en/data-governance/unity-catalog/filters-and-masks/manually-apply/) · [When to use ABAC vs table-level filters and masks](https://docs.databricks.com/aws/en/data-governance/unity-catalog/abac/abac-vs-rls-cm/)
 ```sql
 ALTER TABLE uc_governance_demo.sales.region_targets SET ROW FILTER uc_governance_demo.governance.rls_region ON (region);
@@ -341,7 +341,7 @@ UI: table > Overview > Row filter / column mask. "Works, but it is one table at 
 
 ---
 
-## 7. Monitoring, audit, next steps (0:27 - 0:30)
+## 7. Monitoring, audit, next steps
 
 Docs: [Audit log system table](https://docs.databricks.com/aws/en/admin/system-tables/audit-logs/) · [Audit log reference (Unity Catalog events)](https://docs.databricks.com/aws/en/admin/account-settings/audit-logs/) · [ABAC requirements and limitations](https://docs.databricks.com/aws/en/data-governance/unity-catalog/abac/requirements/)
 
