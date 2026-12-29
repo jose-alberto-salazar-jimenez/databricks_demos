@@ -113,7 +113,7 @@ OAuth credentials as GitHub environment secrets (see *CI/CD flow*). The values b
 
 | Target | Workspace | Catalog | Mode | Deployed by |
 | --- | --- | --- | --- | --- |
-| `dev` (default) | `<dev-workspace-host>` | `<dev_catalog>` | development (prefixed names, paused schedule) | you (laptop / Cursor) or the dev service principal `<dev-service-principal>` (CI) |
+| `dev` (default) | `<dev-workspace-host>` | `<dev_catalog>` | development (prefixed names, paused schedule) | you (laptop / IDE) or the dev service principal `<dev-service-principal>` (CI) |
 | `prod` | `<prod-workspace-host>` | `<prod_catalog>` | production (daily 06:00 UTC schedule) | prod service principal `<prod-service-principal>` from GitHub Actions only |
 
 ## CI/CD flow
@@ -170,7 +170,7 @@ targets:
 (`needs: deploy-stg`). For tag-based releases, move `deploy-prod` to a separate workflow triggered by
 `on: push: tags: ["v*"]`, and restrict the `prod` environment to deploy only from tags.
 
-## Local demo (Cursor / terminal)
+## Local demo (IDE / terminal)
 
 ```bash
 cd cicd_dabs__data_eng__supply_chain
