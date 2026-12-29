@@ -6,7 +6,7 @@ workspace with GitHub Actions.
 
 | Environment | Workspace | Catalog | Deployed by |
 | --- | --- | --- | --- |
-| dev | `https://<dev-workspace-host>` | `<dev_catalog>` | you (Cursor) and `<dev-service-principal>` (CI) |
+| dev | `https://<dev-workspace-host>` | `<dev_catalog>` | you (IDE) and `<dev-service-principal>` (CI) |
 | prod | `https://<prod-workspace-host>` | `<prod_catalog>` | `<prod-service-principal>` (CD, after approval) |
 
 Placeholders in angle brackets stand for your own workspaces, catalogs and service principals; configure them in
@@ -16,7 +16,7 @@ Placeholders in angle brackets stand for your own workspaces, catalogs and servi
 
 ## Before the demo (about 15 minutes)
 
-- [ ] In Cursor: `git checkout main && git pull --prune`, then `cd cicd_dabs__data_eng__supply_chain`
+- [ ] In your IDE: `git checkout main && git pull --prune`, then `cd cicd_dabs__data_eng__supply_chain`
 - [ ] `databricks auth login --host https://<dev-workspace-host> --profile dev`
       and check it with `databricks current-user me -p dev`
 - [ ] Pre-deploy your personal dev copy once so the live deploy is fast: `databricks bundle deploy -t dev -p dev`
