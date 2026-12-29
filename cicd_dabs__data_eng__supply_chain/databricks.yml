@@ -26,7 +26,7 @@ targets:
     mode: development
     default: true
     workspace:
-      host: https://dbc-a1094430-b07f.cloud.databricks.com
+      host: https://dbc-e966d4c9-969b.cloud.databricks.com/
     variables:
       catalog: dabs_demo_dev
 
@@ -36,7 +36,7 @@ targets:
     # is its application ID, so the deploying SP owns, manages and runs everything.
     mode: production
     workspace:
-      host: https://dbc-0855d5d3-17e2.cloud.databricks.com
+      host: https://dbc-992e1b3e-7b1e.cloud.databricks.com/
       root_path: /Workspace/Users/${workspace.current_user.userName}/.bundle/${bundle.name}/${bundle.target}
     variables:
       catalog: dabs_demo_prd
