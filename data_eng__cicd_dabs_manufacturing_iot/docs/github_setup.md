@@ -68,9 +68,20 @@ cp data_eng__cicd_dabs_manufacturing_iot/github_workflows/data_eng__cicd_dabs_ma
 | Workflow | Trigger | Jobs |
 | --- | --- | --- |
 | CI | pull request to `main` (only when the demo folder changes) | `Unit tests` (pytest) -> `Validate bundle (dev)` |
-| CD | push / merge to `main` touching the demo folder | `Unit tests` -> `Deploy and run (dev)` -> `Deploy (prod)` |
+| CD | push / merge to `main` touching the demo folder, or manual (**Run workflow**) | `Unit tests` -> `Deploy and run (dev)` -> `Deploy (prod)` |
 
 `Deploy and run (dev)` runs the job end to end; if the `validate_gold` quality gate fails, prod is not deployed. `Deploy (prod)` deploys and then runs the job once in prod.
+
+### Manual CD run for one-off migrations
+
+**Actions > CD - data_eng__cicd_dabs_manufacturing_iot > Run workflow** (branch `main`) has two options, both off by default and always off for runs triggered by a merge:
+
+| Option | What it does in dev and then prod | When to use it |
+| --- | --- | --- |
+| `allow_destructive_deploy` | `bundle deploy --auto-approve` | The deploy log shows "This action will result in the deletion or recreation of ..." and the deploy step failed because CI cannot answer the prompt. Read the list first: data in deleted schemas and managed volumes is lost |
+| `full_refresh` | lands one batch (`bundle run manufacturing_iot_job --only generate_source_data`), then `bundle run manufacturing_iot_pipeline --full-refresh-all`, then the normal job run with the quality gate | The pipeline fails after a change of a streaming source, such as a new landing path (`CF_PARTITON_INFERENCE_ERROR`); a full refresh rebuilds every table from the files in the landing volume |
+
+Example: the move of the landing volume into the bronze schema needs both options once. The merge run stops at **Deploy bundle** in dev; then run the workflow manually with both options checked.
 
 ## 4. Branch protection (`protect-main` ruleset)
 
@@ -98,3 +109,5 @@ cp data_eng__cicd_dabs_manufacturing_iot/github_workflows/data_eng__cicd_dabs_ma
 | `validate_gold` fails with a warehouse permission error | The service principal lacks CAN USE on the warehouse |
 | `validate_gold` fails with `USER_RAISED_EXCEPTION` | A data quality check failed: the message lists the failing checks |
 | Pipeline fails on `read_files` with path not found | Pipeline ran before the generator landed data; run the job, not the pipeline alone |
+| Deploy fails: "the deployment requires destructive actions, but current console does not support prompting" | The change deletes or recreates a schema, volume or pipeline; review the list in the log, then run CD manually with `allow_destructive_deploy` |
+| Bronze flows fail with `CF_PARTITON_INFERENCE_ERROR` | The landing path changed; run CD manually with `full_refresh` |

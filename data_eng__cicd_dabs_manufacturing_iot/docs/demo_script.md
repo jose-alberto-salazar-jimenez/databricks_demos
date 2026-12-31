@@ -43,7 +43,7 @@ Run from a terminal with the Databricks CLI, in the repository checkout:
 ```bash
 databricks auth login --host https://dbc-e966d4c9-969b.cloud.databricks.com/   # once per machine
 cd data_eng__cicd_dabs_manufacturing_iot
-pip install pytest pyyaml && pytest -q                     # offline checks: 23 passed
+pip install pytest pyyaml && pytest -q                     # offline checks: 24 passed
 databricks bundle validate --strict --target dev
 databricks bundle deploy --target dev
 databricks bundle run manufacturing_iot_job --target dev  # about 2 minutes: generate -> pipeline -> quality gate
@@ -58,7 +58,7 @@ databricks bundle summary --target dev                     # links to the job, p
 
 - [ ] `python scripts/refresh_environments.py` lists this session's workspace URLs and service principals, and the GitHub environment secrets match them.
 - [ ] `databricks current-user me` works for the dev workspace (CLI auth not expired).
-- [ ] `pytest -q` shows 23 passed and `bundle validate --strict --target dev` shows "Validation OK!".
+- [ ] `pytest -q` shows 24 passed and `bundle validate --strict --target dev` shows "Validation OK!".
 - [ ] The last dev job run is green and its `validate_gold` output says "All 10 gold quality checks passed".
 - [ ] Baseline values match [query_bank.md](query_bank.md): only M-007 flagged, M-013 lowest OEE, PLT-02-L2 lowest line.
 - [ ] `main` is green in GitHub Actions, and no demo branch from the last session is left open.

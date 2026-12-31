@@ -218,7 +218,7 @@ Checked on 2026-Dec-30 in the dev workspace (serverless):
 | Check | Result |
 | --- | --- |
 | `databricks bundle validate --strict --target dev` | Validation OK |
-| `pytest -v` (tests/test_bundle_config.py) | 23 passed on 2026-Dec-31 (including the AUTO CDC dedup checks, the refresh script on a temporary copy, no stale workspace URL or service principal in the docs, checks that each layer creates its tables in its own schema, that the CI job names match the required status checks, and that CD runs dev before prod) |
+| `pytest -v` (tests/test_bundle_config.py) | 24 passed on 2026-Dec-31 (including the opt-in CD migration options, the AUTO CDC dedup checks, the refresh script on a temporary copy, no stale workspace URL or service principal in the docs, checks that each layer creates its tables in its own schema, that the CI job names match the required status checks, and that CD runs dev before prod) |
 | Generator SQL (views, in memory) | 24 machines, 5,760 sensor rows (about 0.5% NULL), 96 production rows with 0 invalid, 5 work orders, 6 lines |
 | Gold column lists (names, order, types) compared with the gold query output | All 4 materialized views match (13, 15, 11 and 13 columns) |
 | Gold SQL run on in-memory stand-ins of the silver tables | OEE 0.38-0.95 per machine-hour; M-013 availability down to 0.46; line PLT-02-L2 lowest OEE (0.75) |
@@ -241,7 +241,7 @@ Checked on 2026-Dec-30 in the dev workspace (serverless):
 
 Validated on GitHub (PR #63): CI and CD, including the prod deploy and prod job run. Not yet validated in prod: the move of the landing volume into bronze (see below).
 
-Moving the landing volume and the event log into bronze removes the base schema `<schema>`: the first deploy after the change deletes it with its contents (old landing files, old event log and, in dev, the 12 tables left from before the layer split) and recreates the `landing` volume empty in bronze. The bronze streaming tables then need one full refresh (`databricks bundle run manufacturing_iot_pipeline --target <target> --full-refresh-all`); until then the pipeline fails with `CF_PARTITON_INFERENCE_ERROR`. In prod, the CD job run right after that deploy fails the same way: run the full refresh as the prod service principal, then rerun the job.
+Moving the landing volume and the event log into bronze removes the base schema `<schema>`: the first deploy after the change deletes it with its contents (old landing files, old event log and, in dev, the 12 tables left from before the layer split) and recreates the `landing` volume empty in bronze. The bronze streaming tables then need one full refresh (`databricks bundle run manufacturing_iot_pipeline --target <target> --full-refresh-all`); until then the pipeline fails with `CF_PARTITON_INFERENCE_ERROR`. In CD, the run triggered by the merge stops at the dev deploy step (the deletions need approval); then run the CD workflow manually with `allow_destructive_deploy` and `full_refresh` checked (see [docs/github_setup.md](docs/github_setup.md)). The same sequence (land a batch, `--full-refresh-all`, job run) was validated in dev: job SUCCESS, "All 10 gold quality checks passed".
 
 Note: when you deploy from a workspace folder (not from Git or a CI runner), the dev target sets `workspace.sync_mode: overwrite`. Without it, the deployment is source-linked: the job points at the workspace copy of `generate_sources.sql`, which is a plain file there, so the notebook task fails with "Unable to access the notebook".
 
