@@ -208,6 +208,28 @@ def test_cd_promotes_dev_then_prod():
     assert "bundle deploy --target prod" in prod_steps
 
 
+def test_cd_migration_options_are_opt_in():
+    """Manual CD runs can allow destructive deploys and a full refresh; both are off unless chosen."""
+    workflow = _workflow("cd")
+    triggers = workflow.get("on", workflow.get(True))  # PyYAML reads the key `on` as boolean True
+    inputs = triggers["workflow_dispatch"]["inputs"]
+    for name in ("allow_destructive_deploy", "full_refresh"):
+        assert inputs[name]["type"] == "boolean" and inputs[name]["default"] is False
+    for job, target in (("deploy-dev", "dev"), ("deploy-prod", "prod")):
+        steps = workflow["jobs"][job]["steps"]
+        runs = [s.get("run", "") for s in steps]
+        deploy = next(r for r in runs if "bundle deploy" in r)
+        assert "--auto-approve" in deploy and "inputs.allow_destructive_deploy" in deploy, "auto-approve only on request"
+        refresh = [s for s in steps if "--full-refresh-all" in s.get("run", "")]
+        assert len(refresh) == 1 and refresh[0]["if"] == "inputs.full_refresh"
+        assert f"--target {target} --full-refresh-all" in refresh[0]["run"]
+        # land data before the full refresh (Auto Loader infers the schema from files), run the job after it
+        land = runs.index(next(r for r in runs if "--only generate_source_data" in r))
+        full = runs.index(refresh[0]["run"])
+        job_run = max(i for i, r in enumerate(runs) if r.strip() == f"databricks bundle run manufacturing_iot_job --target {target}")
+        assert land < full < job_run
+
+
 # --- SQL sources ------------------------------------------------------------------
 
 def test_generator_is_sql_notebook():

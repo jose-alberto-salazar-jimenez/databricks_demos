@@ -10,7 +10,18 @@ on:
     paths:
       - 'data_eng__cicd_dabs_manufacturing_iot/**'
       - '.github/workflows/data_eng__cicd_dabs_manufacturing_iot_*.yml'
+  # Manual run (Actions > CD - data_eng__cicd_dabs_manufacturing_iot > Run workflow) with two opt-in
+  # options for one-off migrations, both off by default (and always off for runs triggered by a merge):
   workflow_dispatch:
+    inputs:
+      allow_destructive_deploy:
+        description: "Deploy with --auto-approve: allow deleting or recreating schemas, volumes or pipelines (data in them is lost)"
+        type: boolean
+        default: false
+      full_refresh:
+        description: "Full refresh all pipeline tables before the job run (e.g. after the landing path changed)"
+        type: boolean
+        default: false
 
 concurrency:
   group: cd-data_eng__cicd_dabs_manufacturing_iot
@@ -49,8 +60,18 @@ jobs:
       - uses: databricks/setup-cli@main
       - name: Validate bundle
         run: databricks bundle validate --strict --target dev
+      # Without --auto-approve, a deploy that deletes or recreates a schema, volume or pipeline stops
+      # here (CI cannot answer the prompt) and the log shows what it would delete.
       - name: Deploy bundle
-        run: databricks bundle deploy --target dev
+        run: databricks bundle deploy --target dev ${{ inputs.allow_destructive_deploy && '--auto-approve' || '' }}
+      # Full refresh: land a batch first (Auto Loader needs files to infer the schema), then rebuild
+      # every table. The job run below then proves that the normal incremental refresh works again.
+      - name: Land source data (full refresh)
+        if: inputs.full_refresh
+        run: databricks bundle run manufacturing_iot_job --target dev --only generate_source_data
+      - name: Full refresh pipeline
+        if: inputs.full_refresh
+        run: databricks bundle run manufacturing_iot_pipeline --target dev --full-refresh-all
       - name: Run job (generate -> pipeline -> quality gate)
         run: databricks bundle run manufacturing_iot_job --target dev
 
@@ -70,7 +91,13 @@ jobs:
       - name: Validate bundle
         run: databricks bundle validate --strict --target prod
       - name: Deploy bundle
-        run: databricks bundle deploy --target prod
+        run: databricks bundle deploy --target prod ${{ inputs.allow_destructive_deploy && '--auto-approve' || '' }}
+      - name: Land source data (full refresh)
+        if: inputs.full_refresh
+        run: databricks bundle run manufacturing_iot_job --target prod --only generate_source_data
+      - name: Full refresh pipeline
+        if: inputs.full_refresh
+        run: databricks bundle run manufacturing_iot_pipeline --target prod --full-refresh-all
       # Run the job once right away (as the prod service principal), so the prod tables reflect the
       # change without waiting for the schedule, and the quality gate also runs in prod.
       - name: Run job (generate -> pipeline -> quality gate)
