@@ -63,6 +63,61 @@ def test_targets(bundle):
         assert targets[name]["workspace"]["host"].startswith("https://")
 
 
+# --- environment values (temporary demo workspaces) -------------------------------
+
+def _refresh_module():
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("refresh_environments", ROOT / "scripts/refresh_environments.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_docs_match_bundle_environments():
+    """Every workspace URL and service principal ID in the docs is the one in databricks.yml (no stale links)."""
+    import re
+
+    refresh = _refresh_module()
+    values = refresh.current_values(ROOT)
+    assert values["dev_sp"], "record the dev service principal in the dev target comment of databricks.yml"
+    hosts = {values["dev_host"].rstrip("/"), values["prod_host"].rstrip("/")}
+    sps = {values["dev_sp"], values["prod_sp"]}
+    for path in refresh.target_files(ROOT):
+        text = path.read_text()
+        for host in re.findall(r"https://[A-Za-z0-9.-]+\.cloud\.databricks\.com", text):
+            assert host in hosts, f"{path.name}: {host} is not a target host; run scripts/refresh_environments.py"
+        for sp in re.findall(refresh.UUID, text):
+            assert sp in sps, f"{path.name}: {sp} is not a service principal of databricks.yml"
+
+
+def test_refresh_environments_replaces_every_value(tmp_path):
+    """The refresh script moves the bundle and the docs to new workspaces in one pass (dev and prod swap safely)."""
+    import shutil
+
+    refresh = _refresh_module()
+    for name in ("databricks.yml", "README.md", "docs"):
+        source = ROOT / name
+        (shutil.copytree if source.is_dir() else shutil.copy)(source, tmp_path / name)
+    old = refresh.current_values(tmp_path)
+    new = {
+        "dev_host": old["prod_host"],  # swapped on purpose: replacements must not chain
+        "prod_host": "https://dbc-00000000-new1.cloud.databricks.com/",
+        "dev_sp": "00000000-0000-4000-8000-000000000001",
+        "prod_sp": "00000000-0000-4000-8000-000000000002",
+        "dev_catalog": "demo_dev_new",
+        "prod_catalog": "demo_prd_new",
+    }
+    args = [f"--{k.replace('_', '-')}={v}" for k, v in new.items()] + [f"--root={tmp_path}"]
+    assert refresh.main(args) == 0
+    after = refresh.current_values(tmp_path)
+    assert {k: after[k] for k in new} == new
+    text = "\n".join(p.read_text() for p in refresh.target_files(tmp_path))
+    for key in ("dev_host", "dev_sp", "prod_sp", "dev_catalog", "prod_catalog"):
+        assert old[key].rstrip("/") not in text, f"old {key} still present"
+    assert new["prod_host"] in text and old["prod_host"] in text  # old prod host is now the dev host
+
+
 def test_prod_permissions(bundle):
     prod = bundle["targets"]["prod"]
     managers = {p.get("service_principal_name") for p in prod["permissions"] if p["level"] == "CAN_MANAGE"}

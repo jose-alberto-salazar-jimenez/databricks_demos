@@ -12,7 +12,7 @@ Create one service principal per environment, for example `sp-cicd-<initials>-<y
 | dev | `https://dbc-e966d4c9-969b.cloud.databricks.com/` | `5f240abe-7d88-4251-b45a-1a849c8369d0` |
 | prod | `https://dbc-992e1b3e-7b1e.cloud.databricks.com/` | `1565ee14-cea7-4c3c-a115-9dbc6971f675` |
 
-The prod application ID is also set in `databricks.yml` (`run_as` and `CAN_MANAGE` permission of the `prod` target); change it there if you use another service principal.
+These values live in `databricks.yml` (target hosts, the prod `run_as` and `CAN_MANAGE` permission, and the dev service principal in the comment of the dev target). Demo workspaces are temporary: for a new pair, run `python scripts/refresh_environments.py --dev-host ... --prod-host ... --dev-sp ... --prod-sp ...` from the bundle root to replace them in `databricks.yml` and every doc at once, then update the secrets of step 2.
 
 1. In each workspace go to **Settings > Identity and access > Service principals > Add service principal**.
 2. Open the service principal, go to **Secrets > Generate secret** and copy the **Client ID** and **Secret** (the secret is shown once).
@@ -35,9 +35,9 @@ GRANT USE CATALOG, CREATE SCHEMA ON CATALOG dabs_demo_dev TO `5f240abe-7d88-4251
 GRANT USE CATALOG, CREATE SCHEMA ON CATALOG dabs_demo_prd TO `1565ee14-cea7-4c3c-a115-9dbc6971f675`;
 ```
 
-In dev these grants are already in place (checked 2026-Dec-30: `USE CATALOG`, `CREATE SCHEMA` and `BROWSE`).
+Check them in each new workspace with `SHOW GRANTS ON CATALOG <catalog>`.
 
-5. Grant it **CAN USE** on the SQL warehouse used by the `validate_gold` task (`warehouse_id` variable). The bundle looks up the serverless warehouse named `Serverless Starter Warehouse` in each workspace, so no ID is needed. In dev it is `5a0be6d57d2aff27` and already grants CAN USE to the `users` group; in prod, check that a warehouse with that name exists and that the prod service principal can use it.
+5. Grant it **CAN USE** on the SQL warehouse used by the `validate_gold` task (`warehouse_id` variable). The bundle looks up the serverless warehouse named `Serverless Starter Warehouse` in each workspace, so no ID is needed. In each workspace, check that a warehouse with that name exists and that the service principal can use it (for example through the `users` group).
 6. Serverless compute must be enabled in both workspaces (pipeline and notebook task run on serverless).
 
 ## 2. GitHub environments and secrets

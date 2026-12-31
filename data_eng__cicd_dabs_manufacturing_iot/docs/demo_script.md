@@ -23,12 +23,28 @@ In dev, development mode prefixes every schema with `dev_<user>_`. The examples 
 
 ## Before the demo (prep, about 10 minutes)
 
+### 0. Point the demo at this session's workspaces
+
+Demo workspaces are temporary: when you get a new dev / prod pair, their URLs (and usually the service principals) change. `databricks.yml` holds the values in use, and `scripts/refresh_environments.py` replaces them in `databricks.yml`, the README and every doc in one pass:
+
+```bash
+cd data_eng__cicd_dabs_manufacturing_iot
+python scripts/refresh_environments.py              # shows the current values and the files that contain them
+python scripts/refresh_environments.py \
+  --dev-host https://<new-dev>.cloud.databricks.com/ --prod-host https://<new-prod>.cloud.databricks.com/ \
+  --dev-sp <dev application id> --prod-sp <prod application id>   # pass only what changed
+```
+
+Other options: `--dev-catalog`, `--prod-catalog`, `--warehouse`. The script then prints what it cannot change from the repository: the GitHub `dev` / `prod` environment secrets (`DATABRICKS_HOST`, `DATABRICKS_CLIENT_ID`, `DATABRICKS_CLIENT_SECRET`), the catalog and warehouse grants for the new service principals, and the CLI login. The `test_docs_match_bundle_environments` test fails CI if any doc still shows a workspace URL or service principal ID that is not in `databricks.yml`. Commit and push the changed files before the demo.
+
+### 1. Deploy and run dev
+
 Run from a terminal with the Databricks CLI, in the repository checkout:
 
 ```bash
 databricks auth login --host https://dbc-e966d4c9-969b.cloud.databricks.com/   # once per machine
 cd data_eng__cicd_dabs_manufacturing_iot
-pip install pytest pyyaml && pytest -q                     # offline checks: 19 passed
+pip install pytest pyyaml && pytest -q                     # offline checks: 23 passed
 databricks bundle validate --strict --target dev
 databricks bundle deploy --target dev
 databricks bundle run manufacturing_iot_job --target dev  # about 2 minutes: generate -> pipeline -> quality gate
@@ -41,8 +57,9 @@ databricks bundle summary --target dev                     # links to the job, p
 
 ### Checklist (5 minutes before)
 
+- [ ] `python scripts/refresh_environments.py` lists this session's workspace URLs and service principals, and the GitHub environment secrets match them.
 - [ ] `databricks current-user me` works for the dev workspace (CLI auth not expired).
-- [ ] `pytest -q` shows 19 passed and `bundle validate --strict --target dev` shows "Validation OK!".
+- [ ] `pytest -q` shows 23 passed and `bundle validate --strict --target dev` shows "Validation OK!".
 - [ ] The last dev job run is green and its `validate_gold` output says "All 10 gold quality checks passed".
 - [ ] Baseline values match [query_bank.md](query_bank.md): only M-007 flagged, M-013 lowest OEE, PLT-02-L2 lowest line.
 - [ ] `main` is green in GitHub Actions, and no demo branch from the last session is left open.

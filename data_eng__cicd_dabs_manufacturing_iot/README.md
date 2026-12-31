@@ -49,7 +49,7 @@ The Databricks CLI validates the bundle, deploys it to a **target** (dev, prod, 
 | Target | Workspace | Catalog | Mode | Deployed by |
 | --- | --- | --- | --- | --- |
 | `dev` | `https://dbc-e966d4c9-969b.cloud.databricks.com/` | `dabs_demo_dev` | development: names prefixed with the user, schedule paused | a developer from a laptop, or CD with the dev service principal |
-| `prod` | `https://dbc-992e1b3e-7b1e.cloud.databricks.com/` | `dabs_demo_prd` | production: runs as service principal `1565ee14-...`, schedule active | CD only, after the dev run passes the quality gate |
+| `prod` | `https://dbc-992e1b3e-7b1e.cloud.databricks.com/` | `dabs_demo_prd` | production: runs as the prod service principal `1565ee14-cea7-4c3c-a115-9dbc6971f675`, schedule active | CD only, after the dev run passes the quality gate |
 
 ## Architecture
 
@@ -92,6 +92,7 @@ data_eng__cicd_dabs_manufacturing_iot/
 │   │   ├── silver.sql                     # typed tables, expectations, SCD Type 2
 │   │   └── gold.sql                       # KPI materialized views
 │   └── quality/validate_gold.sql          # quality gate (fails the run)
+├── scripts/refresh_environments.py        # point bundle + docs at a new dev / prod workspace pair
 ├── tests/test_bundle_config.py            # offline pytest checks of config and SQL
 ├── pyproject.toml
 ├── github_workflows/                      # copy to <repo>/.github/workflows/
@@ -152,6 +153,19 @@ The task prints PASS / FAIL per check, then `raise_error()` fails the task with 
 
 Prerequisites: Databricks CLI, Unity Catalog catalogs `dabs_demo_dev` (dev workspace) and `dabs_demo_prd` (prod workspace), serverless compute (pipeline and notebook task), and a serverless SQL warehouse named `Serverless Starter Warehouse` in each workspace (the `warehouse_id` variable looks it up by name).
 
+### First step for every new pair of demo workspaces
+
+Demo workspaces are temporary, so their URLs and service principals change between demos. `databricks.yml` holds the values in use; the script replaces them in `databricks.yml`, this README and `docs/` in one pass, then prints the steps outside the repository (GitHub environment secrets, grants, CLI login):
+
+```bash
+cd data_eng__cicd_dabs_manufacturing_iot
+python scripts/refresh_environments.py                 # current values and the files that contain them
+python scripts/refresh_environments.py --dev-host https://<new-dev>.cloud.databricks.com/ \
+  --prod-host https://<new-prod>.cloud.databricks.com/ --dev-sp <dev app id> --prod-sp <prod app id>
+```
+
+Only the options that changed are needed (also `--dev-catalog`, `--prod-catalog`, `--warehouse`). The test `test_docs_match_bundle_environments` fails CI if a doc still shows a workspace URL or service principal ID that is not in `databricks.yml`.
+
 ### Local demo commands (dev)
 
 ```bash
@@ -206,7 +220,7 @@ Checked on 2026-Dec-30 in the dev workspace (serverless):
 | Check | Result |
 | --- | --- |
 | `databricks bundle validate --strict --target dev` | Validation OK |
-| `pytest -v` (tests/test_bundle_config.py) | 19 passed (including checks that each layer creates its tables in its own schema, that the CI job names match the required status checks, and that CD runs dev before prod) |
+| `pytest -v` (tests/test_bundle_config.py) | 23 passed on 2026-Dec-31 (including the AUTO CDC dedup checks, the refresh script on a temporary copy, no stale workspace URL or service principal in the docs, checks that each layer creates its tables in its own schema, that the CI job names match the required status checks, and that CD runs dev before prod) |
 | Generator SQL (views, in memory) | 24 machines, 5,760 sensor rows (about 0.5% NULL), 96 production rows with 0 invalid, 5 work orders, 6 lines |
 | Gold column lists (names, order, types) compared with the gold query output | All 4 materialized views match (13, 15, 11 and 13 columns) |
 | Gold SQL run on in-memory stand-ins of the silver tables | OEE 0.38-0.95 per machine-hour; M-013 availability down to 0.46; line PLT-02-L2 lowest OEE (0.75) |
