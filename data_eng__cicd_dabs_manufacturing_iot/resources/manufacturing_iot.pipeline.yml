@@ -3,18 +3,19 @@ resources:
     manufacturing_iot_pipeline:
       name: data_eng__cicd_dabs_manufacturing_iot_pipeline
       catalog: ${var.catalog}
-      schema: ${resources.schemas.manufacturing_iot.name}
+      # Default schema = bronze: it holds the event log (and the Auto Loader schema location) next to
+      # the landing volume. Silver and gold tables are published to their own layer schema.
+      schema: ${resources.schemas.manufacturing_iot_bronze.name}
       serverless: true
       channel: CURRENT
       root_path: ../src/pipeline
       libraries:
         - glob:
             include: ../src/pipeline/transformations/**
-      # Default schema (above) only holds the event log; tables are published to their layer schema
-      # with fully qualified names built from these keys.
+      # Every table is published to its layer schema with a fully qualified name built from these keys.
       configuration:
         # Read in the SQL sources as ${landing_path}, ${catalog_name}, ${bronze_schema}, ...
-        landing_path: /Volumes/${var.catalog}/${resources.schemas.manufacturing_iot.name}/${resources.volumes.landing.name}
+        landing_path: /Volumes/${var.catalog}/${resources.schemas.manufacturing_iot_bronze.name}/${resources.volumes.landing.name}
         catalog_name: ${var.catalog}
         bronze_schema: ${resources.schemas.manufacturing_iot_bronze.name}
         silver_schema: ${resources.schemas.manufacturing_iot_silver.name}

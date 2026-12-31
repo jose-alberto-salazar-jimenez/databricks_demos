@@ -16,9 +16,8 @@ In dev, development mode prefixes every schema with `dev_<user>_`. The examples 
 | What | Dev name |
 | --- | --- |
 | Catalog | `dabs_demo_dev` |
-| Base schema (landing volume, pipeline event log) | `dev_josealberto_salazarjimenez_manufacturing_iot` |
-| Layer schemas | `dev_josealberto_salazarjimenez_manufacturing_iot_bronze`, `..._silver`, `..._gold` |
-| Landing volume | `/Volumes/dabs_demo_dev/dev_josealberto_salazarjimenez_manufacturing_iot/landing` |
+| Layer schemas | `dev_josealberto_salazarjimenez_manufacturing_iot_bronze` (also landing volume and event log), `..._silver`, `..._gold` |
+| Landing volume | `/Volumes/dabs_demo_dev/dev_josealberto_salazarjimenez_manufacturing_iot_bronze/landing` |
 | Job / pipeline | `[dev josealberto_salazarjimenez] data_eng__cicd_dabs_manufacturing_iot_job` / `..._pipeline` |
 
 ## Before the demo (prep, about 10 minutes)
@@ -85,7 +84,7 @@ Open the files and point out:
 | File | What to show |
 | --- | --- |
 | `databricks.yml` | Variables `catalog`, `schema`, `warehouse_id`, `job_schedule_cron`. Target `dev` (`mode: development`: name prefixes, paused schedule, `sync_mode: overwrite`) vs `prod` (`mode: production`, own `root_path`, catalog `dabs_demo_prd`, permissions) |
-| `resources/*.schema.yml` | 4 schemas, one per file: base (landing, event log) and one per layer, `${var.schema}_bronze` / `_silver` / `_gold` |
+| `resources/*.schema.yml` | 3 schemas, one per layer and file: `${var.schema}_bronze` (also landing volume and event log) / `_silver` / `_gold` |
 | `resources/landing.volume.yml` | Managed volume that receives the source files |
 | `resources/manufacturing_iot.pipeline.yml` | Serverless pipeline, glob over `src/pipeline/transformations/**`, configuration `landing_path`, `catalog_name`, `bronze_schema`, `silver_schema`, `gold_schema` (resolved per target with `${resources.schemas.<key>.name}`) |
 | `resources/manufacturing_iot.job.yml` | 3 tasks (`generate_source_data` -> `refresh_pipeline` -> `validate_gold`), job parameters, hourly cron |
@@ -112,10 +111,10 @@ Open `src/data_generator/generate_sources.sql` (a SQL notebook in the deployed b
 Show the landed batches:
 
 ```bash
-databricks fs ls dbfs:/Volumes/dabs_demo_dev/dev_josealberto_salazarjimenez_manufacturing_iot/landing/sensor_readings/
+databricks fs ls dbfs:/Volumes/dabs_demo_dev/dev_josealberto_salazarjimenez_manufacturing_iot_bronze/landing/sensor_readings/
 ```
 
-Or in Catalog Explorer: `dabs_demo_dev` > base schema > Volumes > `landing`.
+Or in Catalog Explorer: `dabs_demo_dev` > `..._bronze` schema > Volumes > `landing`.
 
 ### 4. Pipeline (3 min)
 

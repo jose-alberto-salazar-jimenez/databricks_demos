@@ -1,7 +1,0 @@
-resources:
-  schemas:
-    manufacturing_iot:
-      catalog_name: ${var.catalog}
-      name: ${var.schema}
-      comment: "Manufacturing IoT demo: landing volume and pipeline event log. Managed by DABs."
-# The layer schemas are in manufacturing_iot_{bronze,silver,gold}.schema.yml (one schema per file).
