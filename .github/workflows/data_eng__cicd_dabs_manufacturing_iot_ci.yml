@@ -1,7 +1,7 @@
 # CI: runs on every pull request to main that touches this demo.
 # GitHub only reads workflows from .github/workflows/ at the repository root: copy this file to
 # <repo>/.github/workflows/data_eng__cicd_dabs_manufacturing_iot_ci.yml (see docs/github_setup.md).
-name: CI - data_eng__cicd_dabs_manufacturing_iot
+name: data_eng__cicd_dabs_manufacturing_iot CI
 
 on:
   pull_request:
@@ -18,7 +18,13 @@ defaults:
 
 jobs:
   changes:
+    name: Detect changes
     runs-on: ubuntu-latest
+    # dorny/paths-filter lists the PR's changed files through the GitHub API: without
+    # pull-requests: read this job fails and GitHub skips the two required checks below.
+    permissions:
+      contents: read
+      pull-requests: read
     outputs:
       demo: ${{ steps.filter.outputs.demo }}
     steps:
@@ -48,7 +54,8 @@ jobs:
 
   validate-bundle:
     name: Validate bundle (dev)
-    needs: unit-tests
+    needs: [changes, unit-tests]
+    if: needs.changes.outputs.demo == 'true' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     environment: dev
     env:
