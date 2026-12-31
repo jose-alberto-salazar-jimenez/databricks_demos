@@ -1,0 +1,11 @@
+[project]
+name = "data_eng__cicd_dabs_manufacturing_iot"
+version = "0.1.0"
+description = "CI/CD demo: simulated manufacturing IoT sources -> SQL SDP bronze/silver/gold, deployed with Declarative Automation Bundles"
+requires-python = ">=3.10"
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "pyyaml>=6"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

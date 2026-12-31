@@ -1,0 +1,6 @@
+resources:
+  schemas:
+    manufacturing_iot_silver:
+      catalog_name: ${var.catalog}
+      name: ${var.schema}_silver
+      comment: "Silver layer: typed, validated readings, counts, work orders and the SCD Type 2 machine dimension. Managed by DABs."

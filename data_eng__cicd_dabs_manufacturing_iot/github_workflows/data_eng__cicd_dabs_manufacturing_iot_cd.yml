@@ -1,0 +1,77 @@
+# CD: runs when a change to this demo is merged to main.
+# unit tests -> deploy + run in dev (the job's validate_gold task is the quality gate) -> deploy to prod.
+# Copy this file to <repo>/.github/workflows/ (see docs/github_setup.md). Add required reviewers to the
+# "prod" GitHub environment to get a manual approval step before production.
+name: CD - data_eng__cicd_dabs_manufacturing_iot
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'data_eng__cicd_dabs_manufacturing_iot/**'
+      - '.github/workflows/data_eng__cicd_dabs_manufacturing_iot_*.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: cd-data_eng__cicd_dabs_manufacturing_iot
+  cancel-in-progress: false
+
+defaults:
+  run:
+    working-directory: data_eng__cicd_dabs_manufacturing_iot
+
+jobs:
+  unit-tests:
+    name: Unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install test dependencies
+        run: pip install pytest pyyaml
+      - name: Run unit tests
+        run: pytest -v
+
+  deploy-dev:
+    name: Deploy and run (dev)
+    needs: unit-tests
+    runs-on: ubuntu-latest
+    environment: dev
+    env:
+      DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
+      DATABRICKS_CLIENT_ID: ${{ secrets.DATABRICKS_CLIENT_ID }}
+      DATABRICKS_CLIENT_SECRET: ${{ secrets.DATABRICKS_CLIENT_SECRET }}
+      DATABRICKS_AUTH_TYPE: oauth-m2m
+    steps:
+      - uses: actions/checkout@v4
+      - uses: databricks/setup-cli@main
+      - name: Validate bundle
+        run: databricks bundle validate --strict --target dev
+      - name: Deploy bundle
+        run: databricks bundle deploy --target dev
+      - name: Run job (generate -> pipeline -> quality gate)
+        run: databricks bundle run manufacturing_iot_job --target dev
+
+  deploy-prod:
+    name: Deploy (prod)
+    needs: deploy-dev
+    runs-on: ubuntu-latest
+    environment: prod
+    env:
+      DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
+      DATABRICKS_CLIENT_ID: ${{ secrets.DATABRICKS_CLIENT_ID }}
+      DATABRICKS_CLIENT_SECRET: ${{ secrets.DATABRICKS_CLIENT_SECRET }}
+      DATABRICKS_AUTH_TYPE: oauth-m2m
+    steps:
+      - uses: actions/checkout@v4
+      - uses: databricks/setup-cli@main
+      - name: Validate bundle
+        run: databricks bundle validate --strict --target prod
+      - name: Deploy bundle
+        run: databricks bundle deploy --target prod
+      # Run the job once right away (as the prod service principal), so the prod tables reflect the
+      # change without waiting for the schedule, and the quality gate also runs in prod.
+      - name: Run job (generate -> pipeline -> quality gate)
+        run: databricks bundle run manufacturing_iot_job --target prod

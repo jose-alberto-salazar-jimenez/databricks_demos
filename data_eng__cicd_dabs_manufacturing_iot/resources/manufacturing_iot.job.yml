@@ -1,0 +1,45 @@
+resources:
+  jobs:
+    manufacturing_iot_job:
+      name: data_eng__cicd_dabs_manufacturing_iot_job
+      description: Lands one batch of simulated IoT, PLC and CMMS data, refreshes the bronze/silver/gold pipeline, then runs the SQL quality gate on the gold tables.
+      # Paused automatically in the dev target (development mode).
+      schedule:
+        quartz_cron_expression: ${var.job_schedule_cron}
+        timezone_id: UTC
+      max_concurrent_runs: 1
+      # Job parameters are pushed down to every task: notebook widgets / :catalog markers
+      # in generate_sources.sql (catalog, schema, volume = landing zone) and named parameters
+      # (:catalog, :silver_schema, :gold_schema) in validate_gold.sql.
+      parameters:
+        - name: catalog
+          default: ${var.catalog}
+        - name: schema
+          default: ${resources.schemas.manufacturing_iot.name}
+        - name: volume
+          default: ${resources.volumes.landing.name}
+        - name: silver_schema
+          default: ${resources.schemas.manufacturing_iot_silver.name}
+        - name: gold_schema
+          default: ${resources.schemas.manufacturing_iot_gold.name}
+      tasks:
+        # SQL notebook on serverless job compute (no cluster spec = serverless)
+        - task_key: generate_source_data
+          notebook_task:
+            notebook_path: ../src/data_generator/generate_sources.sql
+
+        - task_key: refresh_pipeline
+          depends_on:
+            - task_key: generate_source_data
+          pipeline_task:
+            pipeline_id: ${resources.pipelines.manufacturing_iot_pipeline.id}
+
+        # SQL file task on a SQL warehouse; raise_error() fails the task (and the run) if a check fails
+        - task_key: validate_gold
+          depends_on:
+            - task_key: refresh_pipeline
+          sql_task:
+            warehouse_id: ${var.warehouse_id}
+            file:
+              path: ../src/quality/validate_gold.sql
+              source: WORKSPACE

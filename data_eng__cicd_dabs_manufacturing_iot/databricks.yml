@@ -1,0 +1,65 @@
+# Declarative Automation Bundle: data_eng__cicd_dabs_manufacturing_iot
+# Simulated manufacturing IoT sources (sensor telemetry, PLC production counts, CMMS work orders, asset master)
+# -> SQL data generator -> Lakeflow Spark Declarative Pipeline in SQL (bronze / silver / gold)
+# -> SQL quality gate, orchestrated by one Lakeflow Job and promoted dev -> prod with GitHub Actions.
+bundle:
+  name: data_eng__cicd_dabs_manufacturing_iot
+
+include:
+  - resources/*.yml
+
+variables:
+  catalog:
+    description: Unity Catalog catalog that holds the demo schema
+    default: dabs_demo_dev
+  schema:
+    description: Schema for all demo tables and the landing volume
+    default: manufacturing_iot
+  warehouse_id:
+    description: Serverless SQL warehouse that runs the SQL file task validate_gold
+    # Resolved by name in each target's workspace at validate / deploy time, so dev and prod
+    # each use their own serverless warehouse with no hard-coded ID. To use another warehouse,
+    # change the name here, or override it in a target with `warehouse_id: <id>`.
+    lookup:
+      warehouse: Serverless Starter Warehouse
+  job_schedule_cron:
+    description: Quartz cron for the orchestration job (paused automatically in dev)
+    default: "0 0 * * * ?" # hourly, on the hour
+
+targets:
+  dev:
+    # Personal / CI scratch deployment: resources are prefixed with [dev <user>],
+    # the schema is prefixed with dev_<user>_, and schedules are paused.
+    # CI deploys here with the dev service principal 5f240abe-7d88-4251-b45a-1a849c8369d0
+    # (application ID; its OAuth credentials are the GitHub "dev" environment secrets).
+    # Dev workspace (change the host to use another workspace).
+    mode: development
+    default: true
+    workspace:
+      host: https://dbc-e966d4c9-969b.cloud.databricks.com/
+      # Upload a copy of the files (as CI does) instead of linking to the workspace source.
+      # Needed when deploying from a workspace folder: there src/data_generator/generate_sources.sql
+      # is a plain file, and only the upload converts it into the SQL notebook the job task runs.
+      sync_mode: overwrite
+    variables:
+      catalog: dabs_demo_dev
+
+  prod:
+    # Deployed only from GitHub Actions with the prod service principal
+    # 1565ee14-cea7-4c3c-a115-9dbc6971f675 (application ID; credentials in the GitHub "prod" environment).
+    # The job runs as that service principal, which also manages every deployed resource.
+    # Prod workspace (change the host to use another workspace).
+    mode: production
+    workspace:
+      host: https://dbc-992e1b3e-7b1e.cloud.databricks.com/
+      root_path: /Workspace/Users/${workspace.current_user.userName}/.bundle/${bundle.name}/${bundle.target}
+    variables:
+      catalog: dabs_demo_prd
+      job_schedule_cron: "0 0 * * * ?" # hourly, on the hour (UTC)
+    run_as:
+      service_principal_name: 1565ee14-cea7-4c3c-a115-9dbc6971f675
+    permissions:
+      - service_principal_name: 1565ee14-cea7-4c3c-a115-9dbc6971f675
+        level: CAN_MANAGE
+      - group_name: users
+        level: CAN_VIEW
