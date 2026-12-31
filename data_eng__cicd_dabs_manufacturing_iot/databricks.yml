@@ -13,7 +13,7 @@ variables:
     description: Unity Catalog catalog that holds the demo schema
     default: dabs_demo_dev
   schema:
-    description: Schema for all demo tables and the landing volume
+    description: Prefix of the layer schemas <schema>_bronze (landing volume, event log), <schema>_silver and <schema>_gold
     default: manufacturing_iot
   warehouse_id:
     description: Serverless SQL warehouse that runs the SQL file task validate_gold

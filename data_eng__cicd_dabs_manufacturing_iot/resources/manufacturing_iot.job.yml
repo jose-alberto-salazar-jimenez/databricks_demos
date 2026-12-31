@@ -9,13 +9,13 @@ resources:
         timezone_id: UTC
       max_concurrent_runs: 1
       # Job parameters are pushed down to every task: notebook widgets / :catalog markers
-      # in generate_sources.sql (catalog, schema, volume = landing zone) and named parameters
+      # in generate_sources.sql (catalog, schema, volume = landing zone in the bronze schema) and named parameters
       # (:catalog, :silver_schema, :gold_schema) in validate_gold.sql.
       parameters:
         - name: catalog
           default: ${var.catalog}
         - name: schema
-          default: ${resources.schemas.manufacturing_iot.name}
+          default: ${resources.schemas.manufacturing_iot_bronze.name}
         - name: volume
           default: ${resources.volumes.landing.name}
         - name: silver_schema

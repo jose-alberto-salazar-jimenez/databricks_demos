@@ -128,9 +128,8 @@ def test_prod_permissions(bundle):
 # --- resources --------------------------------------------------------------------
 
 def test_expected_resources(resources):
-    assert set(resources["schemas"]) == {
-        "manufacturing_iot", "manufacturing_iot_bronze", "manufacturing_iot_silver", "manufacturing_iot_gold"
-    }
+    # one schema per medallion layer; the landing volume and the event log live in bronze
+    assert set(resources["schemas"]) == {"manufacturing_iot_bronze", "manufacturing_iot_silver", "manufacturing_iot_gold"}
     for layer in ("bronze", "silver", "gold"):
         assert resources["schemas"][f"manufacturing_iot_{layer}"]["name"] == f"${{var.schema}}_{layer}"
     assert "landing" in resources["volumes"]
@@ -142,7 +141,10 @@ def test_pipeline_settings(resources):
     pipeline = resources["pipelines"]["manufacturing_iot_pipeline"]
     assert pipeline["serverless"] is True
     assert "landing_path" in pipeline["configuration"]
-    assert pipeline["schema"] == "${resources.schemas.manufacturing_iot.name}", "default schema holds the event log"
+    assert pipeline["schema"] == "${resources.schemas.manufacturing_iot_bronze.name}", "default schema (event log) is bronze"
+    assert "manufacturing_iot_bronze.name}/" in pipeline["configuration"]["landing_path"], "landing volume is in bronze"
+    assert set(resources["schemas"]) == {f"manufacturing_iot_{layer}" for layer in ("bronze", "silver", "gold")}
+    assert resources["volumes"]["landing"]["schema_name"] == "${resources.schemas.manufacturing_iot_bronze.name}"
     assert pipeline["configuration"]["catalog_name"] == "${var.catalog}"
     for layer in ("bronze", "silver", "gold"):
         assert pipeline["configuration"][f"{layer}_schema"] == f"${{resources.schemas.manufacturing_iot_{layer}.name}}"

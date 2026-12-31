@@ -36,7 +36,7 @@ The Databricks CLI validates the bundle, deploys it to a **target** (dev, prod, 
 
 | A bundle can manage | In this demo |
 | --- | --- |
-| Unity Catalog schemas and volumes | Yes: 4 schemas (base, bronze, silver, gold) and the `landing` volume |
+| Unity Catalog schemas and volumes | Yes: 3 schemas (bronze, silver, gold) and the `landing` volume (in bronze) |
 | Lakeflow Spark Declarative Pipelines | Yes: one serverless SQL pipeline |
 | Jobs (tasks, parameters, schedules, notifications) | Yes: generate -> pipeline -> quality gate, hourly |
 | Permissions and `run_as` | Yes: prod runs as a service principal, `users` can view |
@@ -70,7 +70,7 @@ flowchart LR
   end
 ```
 
-Each medallion layer has its own schema: `<schema>_bronze`, `<schema>_silver` and `<schema>_gold`. The base schema `<schema>` holds the landing volume and the pipeline event log (it is the pipeline's default schema). One pipeline publishes to all three layer schemas: the SQL creates each table with a fully qualified name built from the pipeline configuration (`${catalog_name}.${bronze_schema}.bronze_sensor_readings`, ...), and silver and gold read the layer below by its qualified name.
+Each medallion layer has its own schema: `<schema>_bronze`, `<schema>_silver` and `<schema>_gold`. The bronze schema also holds the landing volume (raw files are part of the bronze layer) and the pipeline event log (bronze is the pipeline's default schema), so every schema name states its layer. One pipeline publishes to all three layer schemas: the SQL creates each table with a fully qualified name built from the pipeline configuration (`${catalog_name}.${bronze_schema}.bronze_sensor_readings`, ...), and silver and gold read the layer below by its qualified name.
 
 ## Repository layout
 
@@ -78,8 +78,7 @@ Each medallion layer has its own schema: `<schema>_bronze`, `<schema>_silver` an
 data_eng__cicd_dabs_manufacturing_iot/
 ├── databricks.yml                         # bundle, variables, dev / prod targets
 ├── resources/
-│   ├── manufacturing_iot.schema.yml       # UC schema: base (landing volume, pipeline event log)
-│   ├── manufacturing_iot_bronze.schema.yml  # UC schema: bronze layer (one schema per file)
+│   ├── manufacturing_iot_bronze.schema.yml  # UC schema: bronze layer, landing volume, event log
 │   ├── manufacturing_iot_silver.schema.yml  # UC schema: silver layer
 │   ├── manufacturing_iot_gold.schema.yml    # UC schema: gold layer
 │   ├── landing.volume.yml                 # managed volume "landing"
@@ -111,13 +110,12 @@ data_eng__cicd_dabs_manufacturing_iot/
 
 | Resource | Key | Deployed as |
 | --- | --- | --- |
-| Schema | `manufacturing_iot` | `<catalog>.manufacturing_iot`: landing volume and pipeline event log (dev: `dev_josealberto_salazarjimenez_manufacturing_iot`) |
 | Schema | `manufacturing_iot_bronze` | `<catalog>.manufacturing_iot_bronze`: bronze tables (dev: `dev_josealberto_salazarjimenez_manufacturing_iot_bronze`) |
 | Schema | `manufacturing_iot_silver` | `<catalog>.manufacturing_iot_silver`: silver tables (dev: `dev_josealberto_salazarjimenez_manufacturing_iot_silver`) |
 | Schema | `manufacturing_iot_gold` | `<catalog>.manufacturing_iot_gold`: gold materialized views (dev: `dev_josealberto_salazarjimenez_manufacturing_iot_gold`) |
-| Volume | `landing` | `/Volumes/<catalog>/<schema>/landing` |
-| Pipeline | `manufacturing_iot_pipeline` | Serverless SDP, channel CURRENT, all files in `src/pipeline/transformations/`; default schema `<schema>`, configuration `catalog_name`, `bronze_schema`, `silver_schema`, `gold_schema`, `landing_path` |
-| Job | `manufacturing_iot_job` | Hourly (UTC), max 1 concurrent run, parameters `catalog`, `schema` (landing), `volume`, `silver_schema`, `gold_schema` |
+| Volume | `landing` | `/Volumes/<catalog>/<schema>_bronze/landing` |
+| Pipeline | `manufacturing_iot_pipeline` | Serverless SDP, channel CURRENT, all files in `src/pipeline/transformations/`; default schema `<schema>_bronze` (event log), configuration `catalog_name`, `bronze_schema`, `silver_schema`, `gold_schema`, `landing_path` |
+| Job | `manufacturing_iot_job` | Hourly (UTC), max 1 concurrent run, parameters `catalog`, `schema` (landing schema = bronze), `volume`, `silver_schema`, `gold_schema` |
 
 ### Landing zone (one folder per source and batch)
 
@@ -239,10 +237,11 @@ Checked on 2026-Dec-30 in the dev workspace (serverless):
 | Config typo: `${var.catlog}` in the job | `bundle validate` fails: `Error: reference does not exist: ${var.catlog}` ... `did you mean: ${var.catalog}` |
 | Config typo: `${resources.pipelines.manufacturing_iot_pipline.id}` in the job | `bundle validate --strict` does **not** catch it; pytest fails `test_job_task_graph` (1 failed, 16 passed at the time), so the CI **Unit tests** check blocks the PR |
 | Feature change in dev: `scrap_count` and `downtime_sec` added to `gold_machine_oee` (typed, commented), 1 new gate check, prod cron `0 0 6-22 * * ?` | pytest passed; job SUCCESS, "All 11 gold quality checks passed"; 144 rows, 0 inconsistent rows, M-013 has the most downtime (9,595 s). Reverted to the baseline afterwards (it is the live change in the demo script) |
+| Landing volume and event log moved from the base schema into `_bronze` (base schema removed) | Deploy deleted the base schema and recreated `landing` in bronze. The next plain refresh failed: all 4 bronze streams `CF_PARTITON_INFERENCE_ERROR` (their checkpoints still point at the old landing path). After `bundle run manufacturing_iot_pipeline --full-refresh-all` (65 s), the job ran SUCCESS, "All 10 gold quality checks passed"; dev has only `_bronze` (4 streaming tables, event log, `landing`), `_silver`, `_gold`; 2 batches, bronze sensor 11,520 rows, silver sensor 6,616 rows = 6,616 keys, max 60 readings per machine-hour, max `planned_sec` 3,600 |
 
-Not yet validated: the prod target (different workspace, needs its own auth and warehouse), the GitHub workflows and the pull-request flow, including the new prod job run in CD.
+Validated on GitHub (PR #63): CI and CD, including the prod deploy and prod job run. Not yet validated in prod: the move of the landing volume into bronze (see below).
 
-After the split, the 12 tables of the first run are still in the base dev schema (`dev_josealberto_salazarjimenez_manufacturing_iot`), no longer refreshed (bronze sensor readings frozen at 5,760 rows). They were not dropped; remove them by hand once nothing depends on them.
+Moving the landing volume and the event log into bronze removes the base schema `<schema>`: the first deploy after the change deletes it with its contents (old landing files, old event log and, in dev, the 12 tables left from before the layer split) and recreates the `landing` volume empty in bronze. The bronze streaming tables then need one full refresh (`databricks bundle run manufacturing_iot_pipeline --target <target> --full-refresh-all`); until then the pipeline fails with `CF_PARTITON_INFERENCE_ERROR`. In prod, the CD job run right after that deploy fails the same way: run the full refresh as the prod service principal, then rerun the job.
 
 Note: when you deploy from a workspace folder (not from Git or a CI runner), the dev target sets `workspace.sync_mode: overwrite`. Without it, the deployment is source-linked: the job points at the workspace copy of `generate_sources.sql`, which is a plain file there, so the notebook task fails with "Unable to access the notebook".
 

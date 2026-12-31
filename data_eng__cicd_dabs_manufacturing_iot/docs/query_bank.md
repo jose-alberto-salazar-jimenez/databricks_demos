@@ -145,14 +145,14 @@ Result: bronze 34,560 (6 batches x 5,760), 175 NULL values, silver 34,385 (= 34,
 
 ## 8. Pipeline expectations (event log)
 
-The pipeline event log is a table in the base schema (`event_log_<pipeline id with underscores>`; find the name in the pipeline settings or Catalog Explorer).
+The pipeline event log is a table in the bronze schema, the pipeline's default schema (`event_log_<pipeline id with underscores>`; find the name in the pipeline settings or Catalog Explorer).
 
 ```sql
 SELECT x.dataset, x.name AS expectation, sum(x.passed_records) AS passed, sum(x.failed_records) AS failed
 FROM (
   SELECT explode(from_json(details:flow_progress:data_quality:expectations,
            'array<struct<name:string,dataset:string,passed_records:bigint,failed_records:bigint>>')) AS x
-  FROM dev_josealberto_salazarjimenez_manufacturing_iot.event_log_957d9a84_26a3_40b0_a351_c30cce857cea
+  FROM dev_josealberto_salazarjimenez_manufacturing_iot_bronze.event_log_957d9a84_26a3_40b0_a351_c30cce857cea
   WHERE event_type = 'flow_progress'
     AND details:flow_progress:data_quality:expectations IS NOT NULL)
 WHERE x.dataset LIKE '%\\_silver.%'          -- tables of the silver schema
@@ -169,7 +169,7 @@ ORDER BY 1, 2;
 | `silver_sensor_readings` | `within_operating_range` (warn) | 33,703 | 857 |
 | `silver_work_orders` | `non_negative_downtime`, `valid_status`, `valid_type`, `valid_work_order_id` | 30 each | 0 |
 
-Since silver deduplicates with AUTO CDC, the sensor and production expectations run on the temporary views `sensor_readings_typed` and `production_counts_typed`, and new events report them under those names (on 2026-Dec-31, after 9 batches: `sensor_readings_typed` 51,840 records, `value_not_null` 272 failed, `within_operating_range` 1,291 warned). For production, the new flow started by re-reading all of bronze, so after the two runs of 2026-Dec-30 22:38 and 22:40 UTC it reports 768 records passed (576 + 2 x 96), 0 failed. The 175 failed `value_not_null` records match the 175 NULL values in bronze (query 7). The event log also keeps the metrics of runs from before the split into layer schemas (datasets in the base schema); the `_silver.` filter excludes them.
+Since silver deduplicates with AUTO CDC, the sensor and production expectations run on the temporary views `sensor_readings_typed` and `production_counts_typed`, and new events report them under those names (on 2026-Dec-31, after 9 batches: `sensor_readings_typed` 51,840 records, `value_not_null` 272 failed, `within_operating_range` 1,291 warned). For production, the new flow started by re-reading all of bronze, so after the two runs of 2026-Dec-30 22:38 and 22:40 UTC it reports 768 records passed (576 + 2 x 96), 0 failed. The 175 failed `value_not_null` records match the 175 NULL values in bronze (query 7). These figures come from the old event log in the base schema; moving the event log into bronze (and the full refresh that followed) started a new event log, so after the move the counts start again from the batches landed since then.
 
 ## 9. Freshness
 
