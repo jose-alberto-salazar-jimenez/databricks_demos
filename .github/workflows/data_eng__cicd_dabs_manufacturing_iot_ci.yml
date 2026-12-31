@@ -1,0 +1,72 @@
+# CI: runs on every pull request to main that touches this demo.
+# GitHub only reads workflows from .github/workflows/ at the repository root: copy this file to
+# <repo>/.github/workflows/data_eng__cicd_dabs_manufacturing_iot_ci.yml (see docs/github_setup.md).
+name: data_eng__cicd_dabs_manufacturing_iot CI
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-data_eng__cicd_dabs_manufacturing_iot-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: data_eng__cicd_dabs_manufacturing_iot
+
+jobs:
+  changes:
+    name: Detect changes
+    runs-on: ubuntu-latest
+    # dorny/paths-filter lists the PR's changed files through the GitHub API: without
+    # pull-requests: read this job fails and GitHub skips the two required checks below.
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      demo: ${{ steps.filter.outputs.demo }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            demo:
+              - 'data_eng__cicd_dabs_manufacturing_iot/**'
+              - '.github/workflows/data_eng__cicd_dabs_manufacturing_iot_*.yml'
+
+  unit-tests:
+    name: Unit tests
+    needs: changes
+    if: needs.changes.outputs.demo == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install test dependencies
+        run: pip install pytest pyyaml
+      - name: Run unit tests
+        run: pytest -v
+
+  validate-bundle:
+    name: Validate bundle (dev)
+    needs: [changes, unit-tests]
+    if: needs.changes.outputs.demo == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    environment: dev
+    env:
+      DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
+      DATABRICKS_CLIENT_ID: ${{ secrets.DATABRICKS_CLIENT_ID }}
+      DATABRICKS_CLIENT_SECRET: ${{ secrets.DATABRICKS_CLIENT_SECRET }}
+      DATABRICKS_AUTH_TYPE: oauth-m2m
+    steps:
+      - uses: actions/checkout@v4
+      - uses: databricks/setup-cli@main
+      - name: Check authentication
+        run: databricks current-user me
+      - name: Validate bundle
+        run: databricks bundle validate --strict --target dev

@@ -1,0 +1,6 @@
+resources:
+  schemas:
+    manufacturing_iot_bronze:
+      catalog_name: ${var.catalog}
+      name: ${var.schema}_bronze
+      comment: "Bronze layer: raw IoT, PLC, CMMS and asset master records as landed. Managed by DABs."

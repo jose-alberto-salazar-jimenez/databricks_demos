@@ -1,0 +1,6 @@
+resources:
+  schemas:
+    manufacturing_iot_gold:
+      catalog_name: ${var.catalog}
+      name: ${var.schema}_gold
+      comment: "Gold layer: OEE, sensor health, maintenance and plant KPI materialized views. Managed by DABs."
